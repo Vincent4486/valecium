@@ -531,11 +531,19 @@ detect_hardware:
 
    /* --- VGA Text (bit 2) via INT 0x10, AH = 0x0F -------------- */
 .if ENABLE_VGA_TEXT
-   /* Get current video mode — confirms INT 0x10 text I/O works. */
+   /* Get current video mode and column count. */
    movb  $0x0F, %ah
    int   $0x10
-   orw   $0x04, %cx              /* Set bit 2 (always succeeds)   */
+   cmpb  $3, %al
+   jbe   .Lvga_text_mode_ok
+   cmpb  $7, %al
+   jne   .Lout_vga_text_no
+.Lvga_text_mode_ok:
+   cmpb  $20, %ah
+   jb    .Lout_vga_text_no
+   orw   $0x04, %cx              /* Set bit 2                     */
 .endif
+.Lout_vga_text_no:
 
    /* --- UART Serial (bit 3) via COM1 scratch register --------- */
 .if ENABLE_UART_SERIAL
@@ -547,13 +555,13 @@ detect_hardware:
    outb  %al, %dx                /* Write to scratch register     */
    inb   %dx, %al                 /* Read back                     */
    cmpb  $0xA5, %al
-   jne   .Lout_uart_no
+   jne   .Luart_restore
    orw   $0x08, %cx              /* Set bit 3                     */
-.endif
-.Lout_uart_no:
+.Luart_restore:
    /* Restore scratch register to original value. */
    movb  %ah, %al
    outb  %al, %dx
+.endif
 
    /* Align DI up to 8-byte boundary for the end tag. */
    movw  %di, %ax

@@ -28,7 +28,9 @@ static const KeyboardBackend s_Backends[] = {
     {"uart", uart_initialize, uart_poll},
 };
 
-static bool (*s_PollKey)(KB_Key *key);
+static const KeyboardBackend *s_ActiveBackends[
+    sizeof(s_Backends) / sizeof(s_Backends[0])];
+static uint32_t s_ActiveBackendCount;
 static const char *s_DefaultKeyboard;
 static KB_Key s_Buffer[KB_BUFFER_SIZE];
 static uint32_t s_Head;
@@ -47,26 +49,21 @@ static KB_Key pop_key(void)
 
 static void select_default_keyboard(void)
 {
-   const KeyboardBackend *selected = NULL;
    uint32_t i;
 
    s_DefaultKeyboard = NULL;
-   s_PollKey = NULL;
+   s_ActiveBackendCount = 0;
 
    for (i = 0; i < sizeof(s_Backends) / sizeof(s_Backends[0]); i++)
    {
       if (s_Backends[i].Initialize() != SUCCESS)
          continue;
 
-      if (!selected)
-         selected = &s_Backends[i];
+      if (!s_DefaultKeyboard)
+         s_DefaultKeyboard = s_Backends[i].name;
+
+      s_ActiveBackends[s_ActiveBackendCount++] = &s_Backends[i];
    }
-
-   if (!selected)
-      return;
-
-   s_DefaultKeyboard = selected->name;
-   s_PollKey = selected->Poll;
 }
 
 DL_INC
@@ -78,7 +75,7 @@ int KB_Initialize(void)
 
    select_default_keyboard();
 
-   if (!s_PollKey) return -ENODEV;
+   if (s_ActiveBackendCount == 0) return -ENODEV;
    return SUCCESS;
 }
 
@@ -97,14 +94,18 @@ DL_INC
 KB_Key KB_ReadKeyNB(void)
 {
    KB_Key key;
+   uint32_t i;
 
-   while (s_PollKey && s_Count < KB_BUFFER_SIZE && s_PollKey(&key))
+   for (i = 0; i < s_ActiveBackendCount && s_Count < KB_BUFFER_SIZE; i++)
    {
-      if (key == KB_KEY_NONE) break;
+      while (s_Count < KB_BUFFER_SIZE && s_ActiveBackends[i]->Poll(&key))
+      {
+         if (key == KB_KEY_NONE) break;
 
-      s_Buffer[s_Tail] = key;
-      s_Tail = (s_Tail + 1) % KB_BUFFER_SIZE;
-      s_Count++;
+         s_Buffer[s_Tail] = key;
+         s_Tail = (s_Tail + 1) % KB_BUFFER_SIZE;
+         s_Count++;
+      }
    }
 
    return pop_key();
