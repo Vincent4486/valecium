@@ -14,6 +14,8 @@ struct __attribute__((packed)) DL_CallbackOperations
                     uint8_t head, uint8_t count, void *buffer);
    int (*DISK_ReadLBA)(uint8_t drive, uint64_t lba, uint16_t count,
                        void *buffer);
+   uint8_t (*IO_InB)(uint16_t port);
+   void (*IO_OutB)(uint16_t port, uint8_t val);
    int (*Open)(const char *path);
    int (*Read)(int fd, void *buffer, int count);
    int (*Close)(int fd);

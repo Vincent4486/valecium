@@ -6,4 +6,9 @@ Import("Sources")
 
 Sources += [
     File("kb.c"),
+    File("backends/bluetooth.c"),
+    File("backends/efi.c"),
+    File("backends/ps2.c"),
+    File("backends/uart.c"),
+    File("backends/usb.c"),
 ]

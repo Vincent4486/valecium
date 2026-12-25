@@ -4,43 +4,172 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <logging.h>
 #include <status.h>
 
 #include <dl/bindgen.h>
-#include <dl/callback.h>
 
+#include "backends/backend.h"
 #include "kb.h"
 
-static char s_DefaultKeyboard[12];
+#define KB_BUFFER_SIZE 16
+
+typedef struct
+{
+   const char *name;
+   int (*Initialize)(void);
+   bool (*Poll)(KB_Key *key);
+} KeyboardBackend;
+
+static const KeyboardBackend s_Backends[] = {
+    {"bluetooth", bluetooth_initialize, bluetooth_poll},
+    {"usb", usb_initialize, usb_poll},
+    {"efi", efi_initialize, efi_poll},
+    {"ps2", ps2_initialize, ps2_poll},
+    {"uart", uart_initialize, uart_poll},
+};
+
+static bool (*s_PollKey)(KB_Key *key);
+static const char *s_DefaultKeyboard;
+static KB_Key s_Buffer[KB_BUFFER_SIZE];
+static uint32_t s_Head;
+static uint32_t s_Tail;
+static uint32_t s_Count;
+
+static KB_Key pop_key(void)
+{
+   if (s_Count == 0) return KB_KEY_NONE;
+
+   KB_Key key = s_Buffer[s_Head];
+   s_Head = (s_Head + 1) % KB_BUFFER_SIZE;
+   s_Count--;
+   return key;
+}
+
+static void select_default_keyboard(void)
+{
+   const KeyboardBackend *selected = NULL;
+   uint32_t i;
+
+   s_DefaultKeyboard = NULL;
+   s_PollKey = NULL;
+
+   for (i = 0; i < sizeof(s_Backends) / sizeof(s_Backends[0]); i++)
+   {
+      if (s_Backends[i].Initialize() != SUCCESS)
+         continue;
+
+      if (!selected)
+         selected = &s_Backends[i];
+   }
+
+   if (!selected)
+      return;
+
+   s_DefaultKeyboard = selected->name;
+   s_PollKey = selected->Poll;
+}
 
 DL_INC
 int KB_Initialize(void)
 {
-    g_DlCallbackOps->logfmt(LOG_FATAL, "Not Implemented\n");
-    return -ENOENT;
+   s_Head = 0;
+   s_Tail = 0;
+   s_Count = 0;
+
+   select_default_keyboard();
+
+   if (!s_PollKey) return -ENODEV;
+   return SUCCESS;
 }
 
 DL_INC
-int KB_RegisterCallback(
-    KB_Callback callback, 
-    KB_KeyCombination combination, 
-    void *userdata
-)
+KB_Key KB_ReadKey(void)
 {
-    g_DlCallbackOps->logfmt(LOG_FATAL, "Not Implemented\n");
-    return -ENOENT;
+   KB_Key key;
+
+   while ((key = KB_ReadKeyNB()) == KB_KEY_NONE)
+      ;
+
+   return key;
 }
 
 DL_INC
-int KB_UnregisterCallback(int handle)
+KB_Key KB_ReadKeyNB(void)
 {
-    g_DlCallbackOps->logfmt(LOG_FATAL, "Not Implemented\n");
-    return -ENOENT;
+   KB_Key key;
+
+   while (s_PollKey && s_Count < KB_BUFFER_SIZE && s_PollKey(&key))
+   {
+      if (key == KB_KEY_NONE) break;
+
+      s_Buffer[s_Tail] = key;
+      s_Tail = (s_Tail + 1) % KB_BUFFER_SIZE;
+      s_Count++;
+   }
+
+   return pop_key();
 }
 
 DL_INC
-const char *KB_GetDefaultKB()
+char KB_MatchKey(KB_Key key)
 {
-    return s_DefaultKeyboard;
+   if (key >= KB_KEY_A && key <= KB_KEY_Z)
+      return (char)('a' + (key - KB_KEY_A));
+
+   if (key >= KB_KEY_0 && key <= KB_KEY_9)
+      return (char)('0' + (key - KB_KEY_0));
+
+   if (key >= KB_KEY_KP_1 && key <= KB_KEY_KP_9)
+      return (char)('1' + (key - KB_KEY_KP_1));
+
+   switch (key)
+   {
+   case KB_KEY_ENTER:
+   case KB_KEY_KP_ENTER:
+      return '\n';
+   case KB_KEY_ESCAPE:
+      return 27;
+   case KB_KEY_BACKSPACE:
+      return '\b';
+   case KB_KEY_TAB:
+      return '\t';
+   case KB_KEY_SPACE:
+      return ' ';
+   case KB_KEY_MINUS:
+   case KB_KEY_KP_MINUS:
+      return '-';
+   case KB_KEY_EQUAL:
+      return '=';
+   case KB_KEY_LBRACKET:
+      return '[';
+   case KB_KEY_RBRACKET:
+      return ']';
+   case KB_KEY_BACKSLASH:
+      return '\\';
+   case KB_KEY_SEMICOLON:
+      return ';';
+   case KB_KEY_APOSTROPHE:
+      return '\'';
+   case KB_KEY_GRAVE:
+      return '`';
+   case KB_KEY_COMMA:
+      return ',';
+   case KB_KEY_PERIOD:
+   case KB_KEY_KP_PERIOD:
+      return '.';
+   case KB_KEY_SLASH:
+   case KB_KEY_KP_DIVIDE:
+      return '/';
+   case KB_KEY_KP_MULTIPLY:
+      return '*';
+   case KB_KEY_KP_PLUS:
+      return '+';
+   case KB_KEY_KP_0:
+      return '0';
+   default:
+      return '\0';
+   }
 }
+
+DL_INC
+const char *KB_GetDefaultKB(void) { return s_DefaultKeyboard; }

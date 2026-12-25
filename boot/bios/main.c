@@ -308,6 +308,8 @@ static int init_main_boot(void)
    // Populate s_DlCallbackOps
    s_DlCallbackOps.DISK_Read = s_BootParams.corefs_ops->DISK_Read;
    s_DlCallbackOps.DISK_ReadLBA = s_BootParams.corefs_ops->DISK_ReadLBA;
+   s_DlCallbackOps.IO_InB = inb;
+   s_DlCallbackOps.IO_OutB = outb;
    s_DlCallbackOps.Open = s_BootParams.corefs_ops->Open;
    s_DlCallbackOps.Read = s_BootParams.corefs_ops->Read;
    s_DlCallbackOps.Close = s_BootParams.corefs_ops->Close;
@@ -452,9 +454,23 @@ int main(const BootParams *boot_params)
    init_conf();
    init_kb();
 
+   Video_ClearScreen((Video_Color){0, 0, 0});
+   wait(1000);
+
    g_MainBootOperations.LOGO_DrawOnScreen();
+   wait(2000);
+
+   Video_ClearScreen((Video_Color){0, 0, 255});
+   wait(500);
+   Video_ClearScreen((Video_Color){0, 255, 0});
+   wait(500);
+   Video_ClearScreen((Video_Color){255, 0, 0});
+   wait(500);
+
+   Video_ClearScreen((Video_Color){0, 0, 0});
+
    for (;;)
-      ;
+      printf("%c", g_MainBootOperations.KB_MatchKey(g_MainBootOperations.KB_ReadKey()));
 
    return 0;
 }

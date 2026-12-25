@@ -3,22 +3,6 @@
 
 #include <stdint.h>
 
-#define KB_MOD_NONE    0x0000
-#define KB_MOD_LCTRL   0x0001
-#define KB_MOD_RCTRL   0x0002
-#define KB_MOD_LSHIFT  0x0004
-#define KB_MOD_RSHIFT  0x0008
-#define KB_MOD_LALT    0x0010
-#define KB_MOD_RALT    0x0020
-#define KB_MOD_LSUPER  0x0040
-#define KB_MOD_RSUPER  0x0080
-#define KB_MOD_CAPS    0x0100
-#define KB_MOD_NUM     0x0200
-
-#define KB_MODE_PRESS       0x00
-#define KB_MODE_RELEASE     0x01
-#define KB_MODE_CLICK       0x02
-
 #define KB_KEY_NONE       0x00
 #define KB_KEY_A          0x01
 #define KB_KEY_B          0x02
@@ -122,28 +106,11 @@
 #define KB_KEY_KP_PERIOD   0x5F
 
 typedef uint16_t KB_Key;
-typedef uint16_t KB_Modifiers;
-typedef uint8_t KB_Mode;
-
-typedef struct {
-    KB_Key key;
-    KB_Modifiers modifiers;
-    KB_Mode mode;
-} KB_KeyCombination;
-
-typedef struct {
-    KB_Key key;
-    KB_Modifiers modifiers;
-    KB_Mode mode;
-} KB_Event;
-
-typedef void (*KB_Callback)(const KB_Event *event, void *userdata);
 
 int KB_Initialize(void);
-int KB_RegisterCallback(
-    KB_Callback callback, 
-    KB_KeyCombination combination, 
-    void *userdata
-);
-int KB_UnregisterCallback(int handle);
-const char *KB_GetDefaultKB();
+KB_Key KB_ReadKey(void);
+KB_Key KB_ReadKeyNB(void);
+char KB_MatchKey(KB_Key key);
+const char *KB_GetDefaultKB(void);
+
+char KB_MatchKey(KB_Key key);

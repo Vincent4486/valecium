@@ -34,6 +34,7 @@ typedef struct VBE_Info
 
 extern void outb(uint16_t port, uint8_t val); /* Write port byte. */
 extern uint8_t inb(uint16_t port);            /* Read port byte. */
+extern void wait(uint32_t ms);                /* Busy-wait milliseconds. */
 
 extern int g_PreferredOutput; /* Preferred output system. */
 

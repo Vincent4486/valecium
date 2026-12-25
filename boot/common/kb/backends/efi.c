@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+#include <status.h>
+
+#include "backend.h"
+
 // Simplest implementation: use the firmware input protocol.
 // 1. Take the EFI System Table passed into stage2 and get ConIn, the
 //    EFI_SIMPLE_TEXT_INPUT_PROTOCOL.
@@ -9,3 +13,14 @@
 //    UnicodeChar for printable keys.
 // Simple Text Input reports no modifier state; use the Ex variant of the
 // protocol if shift, ctrl and alt have to be seen.
+
+int efi_initialize(void)
+{
+   return -ENODEV;
+}
+
+bool efi_poll(KB_Key *key)
+{
+   (void)key;
+   return false;
+}
