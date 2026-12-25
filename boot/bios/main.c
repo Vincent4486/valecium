@@ -408,6 +408,27 @@ static void init_kb(void)
    }
 }
 
+static void placehold(void)
+{
+   wait(1000);
+   Video_ClearScreen((Video_Color){0, 0, 0});
+
+   g_MainBootOperations.LOGO_DrawOnScreen();
+   wait(2000);
+
+   Video_ClearScreen((Video_Color){0, 0, 255});
+   wait(500);
+   Video_ClearScreen((Video_Color){0, 255, 0});
+   wait(500);
+   Video_ClearScreen((Video_Color){255, 0, 0});
+   wait(500);
+
+   Video_ClearScreen((Video_Color){0, 0, 0});
+
+   for (;;)
+      printf("%c", g_MainBootOperations.KB_MatchKey(g_MainBootOperations.KB_ReadKey()));
+}
+
 int main(const BootParams *boot_params)
 {
    int rc;
@@ -454,23 +475,7 @@ int main(const BootParams *boot_params)
    init_conf();
    init_kb();
 
-   Video_ClearScreen((Video_Color){0, 0, 0});
-   wait(1000);
-
-   g_MainBootOperations.LOGO_DrawOnScreen();
-   wait(2000);
-
-   Video_ClearScreen((Video_Color){0, 0, 255});
-   wait(500);
-   Video_ClearScreen((Video_Color){0, 255, 0});
-   wait(500);
-   Video_ClearScreen((Video_Color){255, 0, 0});
-   wait(500);
-
-   Video_ClearScreen((Video_Color){0, 0, 0});
-
-   for (;;)
-      printf("%c", g_MainBootOperations.KB_MatchKey(g_MainBootOperations.KB_ReadKey()));
+   placehold();
 
    return 0;
 }
