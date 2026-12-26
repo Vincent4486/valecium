@@ -608,6 +608,18 @@ static int greet(void)
    return selected;
 }
 
+static int load(int profile_id)
+{
+   CONF_BootProfile *profile = NULL;
+
+   if (profile_id < 0) return profile_id;
+
+   g_MainBootOperations.CONF_GetProfile(&profile, profile_id);
+   if (!profile) return -EINVAL;
+
+   return g_MainBootOperations.Load_Main(profile);
+}
+
 int main(const BootParams *boot_params)
 {
    int rc;
@@ -664,7 +676,13 @@ int main(const BootParams *boot_params)
    if (rc != SUCCESS)
       return rc;
 
-   greet();
+   int profile_id = greet();
+   if (profile_id >= 0)
+   {
+      int load_rc = load(profile_id);
+      if (load_rc != SUCCESS)
+         logfmt(LOG_ERROR, "Loader failed (%d).\n", load_rc);
+   }
 
    for (;;)
       ;
