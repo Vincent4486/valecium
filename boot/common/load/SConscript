@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+from SCons.Script import File
+
+Import("Sources")
+
+Sources += [
+    File("load.c"),
+    File("disk.c"),
+    File("boot_data.c"),
+]

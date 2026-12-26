@@ -45,6 +45,7 @@ typedef struct DlHandle DlHandle;
 #define SHT_PROGBITS 1
 #define SHT_SYMTAB 2
 #define SHT_STRTAB 3
+#define SHT_RELA 4
 #define SHT_NOBITS 8
 #define SHT_REL 9
 #define SHT_DYNSYM 11
@@ -364,14 +365,14 @@ void *DL_LoadLibrary(void *file_data, size_t file_size, size_t capacity)
 
    if (!h->symtab || !h->strtab) return NULL;
 
-   /* Process .rel.dyn and .rel.plt relocations to fix up GOT entries. */
+   /* Process dynamic relocations to fix up GOT entries. */
    for (int i = 0; i < ehdr->e_shnum; i++)
    {
-      if (shdr[i].sh_type != SHT_REL) continue;
-
 #if defined(BIT32)
+      if (shdr[i].sh_type != SHT_REL) continue;
       size_t rel_size = sizeof(Elf32Rel);
 #elif defined(BIT64)
+      if (shdr[i].sh_type != SHT_RELA) continue;
       size_t rel_size = sizeof(Elf64Rela);
 #endif
       if (shdr[i].sh_entsize != rel_size ||
@@ -430,8 +431,8 @@ void *DL_LoadLibrary(void *file_data, size_t file_size, size_t capacity)
 
       for (int j = 0; j < rel_count; j++)
       {
-         uint32_t r_type = rel[j].r_info & 0xFF;
-         uint32_t r_sym = rel[j].r_info >> 8;
+         uint32_t r_type = (uint32_t)(rel[j].r_info & 0xFFFFFFFFu);
+         uint64_t r_sym = rel[j].r_info >> 32;
          void *patch_addr = vaddr_to_ptr(file_data, shdr, ehdr->e_shnum, file_size,
                                          (uintptr_t)rel[j].r_offset,
                                          sizeof(uint64_t));
@@ -439,13 +440,15 @@ void *DL_LoadLibrary(void *file_data, size_t file_size, size_t capacity)
 
          if (r_type == R_REL_GLOB_DAT || r_type == R_REL_JMP_SLOT)
          {
-            if (dynsym && r_sym < (uint32_t)dynsym_count)
+            if (dynsym && r_sym < (uint64_t)dynsym_count)
             {
                void *sym_ptr = vaddr_to_ptr(file_data, shdr, ehdr->e_shnum, file_size,
                                              (uintptr_t)dynsym[r_sym].st_value,
                                              1);
                if (sym_ptr)
-                  *(uint64_t *)patch_addr = (uint64_t)(uintptr_t)sym_ptr;
+                  *(uint64_t *)patch_addr =
+                      (uint64_t)(uintptr_t)sym_ptr +
+                      (uint64_t)rel[j].r_addend;
             }
          }
          else if (r_type == R_REL_RELATIVE)
