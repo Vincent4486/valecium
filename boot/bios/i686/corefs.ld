@@ -23,5 +23,10 @@ SECTIONS
         *(COMMON)
         __corefs_bss_end = .;
     }
+    /DISCARD/ :
+    {
+        *(.eh_frame*)
+        *(.note.gnu.property*)
+    }
     ASSERT(__corefs_bss_end <= 0x9BC00, "corefs leaves no stack reserve")
 }

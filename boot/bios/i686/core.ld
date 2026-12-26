@@ -33,5 +33,10 @@ SECTIONS
         *(COMMON)
         __bss_end = .;
     }
+    /DISCARD/ :
+    {
+        *(.eh_frame*)
+        *(.note.gnu.property*)
+    }
     ASSERT(__bss_end <= 0x90000, "stage2 overlaps corefs")
 }
