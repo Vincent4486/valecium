@@ -58,7 +58,9 @@ Common SCons variables:
 
 - `BuildConfig`: `debug` (default) or `release`
 - `BuildArch`: `i686` (default), `x86_64`, `aarch64`
-- `BuildType`: `full` (default), `kernel`, `usr`, `image`
+- `BuildType`: `full` (default), `kernel`, `usr`, `image`, `bootloader`
+- `IncludeComponents`: comma-separated `bootloader,kernel,userland` (default all three)
+- `BootSystem`: `grub` (default) or `system`
 - `BootType`: `bios` (default) or `efi`
 
 For full build and platform notes, read [`Documents/building.ad`](Documents/building.ad).

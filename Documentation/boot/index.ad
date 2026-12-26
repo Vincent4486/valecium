@@ -18,7 +18,7 @@ The custom bootloader is under development. Currently:
 * **Stage3** (`libTheBootloader-<version>_<buildconfig>.so`): Dynamically loaded shared object providing filesystem access, the boot configuration parser and the boot menu — **implemented**
 * **corefs modules** (`corefs_fat.bin`, `corefs_ext2.bin`, `corefs_iso9660.bin`): Standalone filesystem driver modules, linked at `0x90000` and merged into the boot image at install time — **implemented**
 
-The default boot method uses **GRUB** (installed from the host system), which handles kernel loading via multiboot. The custom bootloader (`BootSystem=system`) is built and boots into its menu, but does not yet load the kernel.
+GRUB (installed from the host system) handles kernel loading via multiboot and is selected with `BootSystem=grub`. The custom bootloader (`BootSystem=system` with `bootloader` included via `IncludeComponents`) is built and boots into its menu, but does not yet load the kernel.
 
 == Boot Processes
 
@@ -32,7 +32,7 @@ The bootloader is built via SCons:
 
 [source,bash]
 ----
-scons BootType=bootloader
+scons BuildType=bootloader
 # or as part of the full build:
 scons BootSystem=system
 ----
@@ -46,6 +46,10 @@ Output (in `build/<arch>_<config>/boot/`):
 * `boot.efi` — EFI bootloader (stub, not yet functional)
 
 == Revision History
+
+=== v3.3
+
+Added `IncludeComponents` for selecting build components; `BootSystem` still selects the boot path.
 
 === v3.2
 

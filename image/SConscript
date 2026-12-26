@@ -10,7 +10,7 @@ from pathlib import Path
 
 from SCons.Action import Action
 from SCons.Environment import Environment
-from SCons.Script import Flatten
+from SCons.Script import Flatten, Value
 
 from scripts.scons.utility import GlobRecursive
 from scripts.scons.disk import (
@@ -119,6 +119,7 @@ def BuildDisk(
     Architecture = EnvironmentObject.get("BuildArch", "i686")
     BootType = EnvironmentObject.get("BootType", "bios")
     BootSystem = EnvironmentObject.get("BootSystem", "grub")
+    Components = set(EnvironmentObject.get("IncludedComponents", ()))
 
     BuildTag = f"{Architecture}_{EnvironmentObject['BuildConfig']}"
     Stage = EnvironmentObject.get(
@@ -133,7 +134,8 @@ def BuildDisk(
     print(f"   STAGE -> {Stage}")
 
     # Stage compiler sysroot
-    StageSysroot(Stage, EnvironmentObject.subst("$CC"))
+    if "userland" in Components:
+        StageSysroot(Stage, EnvironmentObject.subst("$CC"))
 
     # Stage kernel to /boot
     BootDirectory = os.path.join(Stage, "boot")
@@ -156,12 +158,13 @@ def BuildDisk(
         shutil.copy2(ConfigPath, ConfigDest)
 
     # Generate GRUB config with the actual kernel filename
-    GenerateGrubConfig(
-        os.path.join(BootDirectory, "grub"),
-        Config=EnvironmentObject["BuildConfig"],
-        KernelName=KernelName,
-        VolumeLabelName=VolumeLabel,
-    )
+    if BootSystem == "grub":
+        GenerateGrubConfig(
+            os.path.join(BootDirectory, "grub"),
+            Config=EnvironmentObject["BuildConfig"],
+            KernelName=KernelName,
+            VolumeLabelName=VolumeLabel,
+        )
 
     # Stage user libraries
     if Libraries:
@@ -277,5 +280,18 @@ Image = BuildEnvironment.Command(
     action=Action(BuildImageAction, "   CREATING ISO"),
     BASEDIR=Root.srcnode().path,
 )
+
+ImageConfig = Value(
+    ",".join(
+        (
+            str(BuildEnvironment["BuildArch"]),
+            str(BuildEnvironment["BuildConfig"]),
+            str(BuildEnvironment.get("BootType", "bios")),
+            str(BuildEnvironment.get("BootSystem", "grub")),
+            ",".join(BuildEnvironment.get("IncludedComponents", ())),
+        )
+    )
+)
+BuildEnvironment.Depends(Image, ImageConfig)
 
 Export("Image")

@@ -19,6 +19,9 @@ from scripts.scons.kernel import GetSupportedKernelTypes
 from scripts.scons.utility import GetGitHash, ResolveTools
 
 
+SupportedComponents = ("bootloader", "kernel", "userland")
+DefaultComponents = ",".join(SupportedComponents)
+
 ConfigPath = Path(".config.py")
 if not ConfigPath.exists():
     DefaultConfig = {
@@ -30,6 +33,7 @@ if not ConfigPath.exists():
         "KernelType": "generic",
         "BootType": "bios",
         "BootSystem": "grub",
+        "IncludeComponents": DefaultComponents,
     }
     with open(ConfigPath, "w", encoding="utf-8") as CfgFile:
         for Key, Value in DefaultConfig.items():
@@ -78,6 +82,11 @@ Vars.AddVariables(
 
 Vars.Add(
     "ProjVersion", help="Kernel version string in MAJOR.MINOR form", default="0.29"
+)
+Vars.Add(
+    "IncludeComponents",
+    help="Comma-separated components to include: bootloader,kernel,userland",
+    default=DefaultComponents,
 )
 
 def CreateHostEnvironment():
@@ -172,17 +181,36 @@ VariantDir = (
 BuildType = TargetEnvironment["BuildType"]
 StageDir = os.path.abspath(os.path.join(VariantDir, "img"))
 
+IncludedComponents = {
+    Component.strip().lower()
+    for Component in TargetEnvironment["IncludeComponents"].split(",")
+    if Component.strip()
+}
+UnknownComponents = sorted(IncludedComponents - set(SupportedComponents))
+if UnknownComponents:
+    raise ValueError(
+        f"Unsupported IncludeComponents values: {UnknownComponents}. "
+        f"Supported: {list(SupportedComponents)}"
+    )
 TargetEnvironment["ImageStagingDirectory"] = StageDir
 TargetEnvironment["BootloaderComponents"] = {}
 TargetEnvironment["KernelComponents"] = {}
+TargetEnvironment["IncludedComponents"] = tuple(sorted(IncludedComponents))
 
-if BuildType in ("full", "usr", "image"):
+UserLibraries = []
+UserApplications = []
+Export("UserLibraries", "UserApplications")
+
+if BuildType in ("full", "usr", "image") and "userland" in IncludedComponents:
     SConscript("usr/SConscript", variant_dir=f"{VariantDir}/usr", duplicate=0)
 
-if BuildType in ("full", "kernel", "image"):
+if BuildType in ("full", "kernel", "image") and "kernel" in IncludedComponents:
     SConscript("kernel/SConscript", variant_dir=f"{VariantDir}/kernel", duplicate=0)
 
-if BuildType in ("full", "bootloader", "image"):
+if (
+    BuildType in ("full", "bootloader", "image")
+    and "bootloader" in IncludedComponents
+):
     SConscript("boot/SConscript", variant_dir=f"{VariantDir}/boot", duplicate=0)
 
 if BuildType in ("full", "image"):
