@@ -589,10 +589,28 @@ static int init_kb(void)
    return SUCCESS;
 }
 
+static int greet(void)
+{
+   CONF_GlobalBoot *conf = NULL;
+   int selected = -1;
+
+   g_MainBootOperations.CONF_GetGlobal(&conf);
+   if (!conf || conf->profile_count <= 0)
+      return selected;
+
+   selected = g_MainBootOperations.Greet_Show(conf);
+   if (selected < 0)
+      logfmt(LOG_ERROR, "Greeter failed (%d).\n", selected);
+   else
+      logfmt(LOG_INFO, "Selected boot profile %d: '%s'.\n", selected,
+             conf->profiles[selected].title);
+
+   return selected;
+}
+
 int main(const BootParams *boot_params)
 {
    int rc;
-   CONF_GlobalBoot *conf = NULL;
 
    if (!boot_params || !boot_params->mbi_tags || !boot_params->corefs_ops ||
        !boot_params->corefs_ops->Initialize || !boot_params->corefs_ops->Open ||
@@ -646,18 +664,8 @@ int main(const BootParams *boot_params)
    if (rc != SUCCESS)
       return rc;
 
-   g_MainBootOperations.CONF_GetGlobal(&conf);
-   
-   int selected = -1;
-   if (conf && conf->profile_count > 0)
-   {
-      selected = g_MainBootOperations.Greet_Show(conf);
-      if (selected < 0)
-         logfmt(LOG_ERROR, "Greeter failed (%d).\n", selected);
-      else
-         logfmt(LOG_INFO, "Selected boot profile %d: '%s'.\n", selected,
-                conf->profiles[selected].title);
-   }
+   greet();
 
-   return selected;
+   for (;;)
+      ;
 }
