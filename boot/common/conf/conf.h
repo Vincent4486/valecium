@@ -57,3 +57,6 @@ void CONF_GetProfile(CONF_BootProfile **profile, int profile_id);
 
 int CONF_LexerInit(CONF_Lexer *lexer, const char *src, int len);
 int CONF_LexerNext(CONF_Lexer *lexer);
+
+int CONF_ParseFile(const char *path, CONF_GlobalBoot *global);
+int CONF_Validate(CONF_GlobalBoot *global);

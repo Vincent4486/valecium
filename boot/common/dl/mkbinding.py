@@ -30,7 +30,7 @@ FUNC_RE = re.compile(
     r"int(?:8|16|32|64)_t|uintptr_t|intptr_t)|[A-Za-z_][A-Za-z0-9_]*)"
     r"(?:\s+[*]+\s*|\s+)"
     r"(?!if|while|for|switch|return|sizeof|defined)"
-    r"([A-Z0-9_]+_[A-Z][a-zA-Z0-9_]*)"
+    r"([A-Za-z][A-Za-z0-9]*_[A-Z][a-zA-Z0-9_]*)"
     r"\s*\(",
     re.MULTILINE,
 )

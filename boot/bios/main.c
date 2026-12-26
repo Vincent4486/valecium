@@ -534,7 +534,7 @@ bad_elf:
    return -EINVAL;
 }
 
-static void init_conf(void)
+static int init_conf(void)
 {
    CONF_GlobalBoot *conf = NULL;
    int rc;
@@ -544,9 +544,8 @@ static void init_conf(void)
    rc = g_MainBootOperations.CONF_ParseConf(THEBOOTLOADER_CONF_PATH);
    if (rc != SUCCESS)
    {
-      logfmt(LOG_ERROR, "Config parse failed (%d), continuing without it.\n",
-             rc);
-      return;
+      logfmt(LOG_ERROR, "Config parse failed (%d).\n", rc);
+      return rc;
    }
 
    g_MainBootOperations.CONF_GetGlobal(&conf);
@@ -555,9 +554,11 @@ static void init_conf(void)
       logfmt(LOG_INFO, "Loaded %d boot profile(s), default is '%s'.\n",
              conf->profile_count, conf->profiles[conf->default_profile].name);
    }
+
+   return SUCCESS;
 }
 
-static void init_kb(void)
+static int init_kb(void)
 {
    int rc;
 
@@ -570,7 +571,7 @@ static void init_kb(void)
              "Failed to initialize keyboard driver(s) with error code %d, you "
              "will not be able to use your keyboard.\n",
              rc);
-      return;
+      return rc;
    }
 
    const char *default_keyboard = g_MainBootOperations.KB_GetDefaultKB();
@@ -583,32 +584,15 @@ static void init_kb(void)
    {
       logfmt(LOG_WARNING, "No keyboards detected.\n");
    }
-}
 
-static void placehold(void)
-{
-   wait(1000);
-   Video_ClearScreen((Video_Color){0, 0, 0});
-
-   g_MainBootOperations.LOGO_DrawOnScreen();
-   wait(2000);
-
-   Video_ClearScreen((Video_Color){0, 0, 255});
-   wait(500);
-   Video_ClearScreen((Video_Color){0, 255, 0});
-   wait(500);
-   Video_ClearScreen((Video_Color){255, 0, 0});
-   wait(500);
-
-   Video_ClearScreen((Video_Color){0, 0, 0});
-
-   for (;;)
-      printf("%c", g_MainBootOperations.KB_MatchKey(g_MainBootOperations.KB_ReadKey()));
+   return SUCCESS;
 }
 
 int main(const BootParams *boot_params)
 {
    int rc;
+   CONF_GlobalBoot *conf = NULL;
+
    if (!boot_params || !boot_params->mbi_tags || !boot_params->corefs_ops ||
        !boot_params->corefs_ops->Initialize || !boot_params->corefs_ops->Open ||
        !boot_params->corefs_ops->Read || !boot_params->corefs_ops->Close ||
@@ -650,10 +634,26 @@ int main(const BootParams *boot_params)
    if (rc != SUCCESS)
       return rc;
 
-   init_conf();
-   init_kb();
+   rc = init_conf();
+   if (rc != SUCCESS)
+      return rc;
 
-   placehold();
+   g_MainBootOperations.CONF_GetGlobal(&conf);
 
-   return 0;
+   rc = init_kb();
+   if (rc != SUCCESS)
+      return rc;
+
+   int selected = -1;
+   if (conf && conf->profile_count > 0)
+   {
+      selected = g_MainBootOperations.Greet_Show(conf);
+      if (selected < 0)
+         logfmt(LOG_ERROR, "Greeter failed (%d).\n", selected);
+      else
+         logfmt(LOG_INFO, "Selected boot profile %d: '%s'.\n", selected,
+                conf->profiles[selected].title);
+   }
+
+   return selected;
 }

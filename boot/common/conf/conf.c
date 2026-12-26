@@ -12,9 +12,6 @@
 
 static CONF_GlobalBoot s_GlobalConf = {0};
 
-extern int CONF_ParseFile(const char *path, CONF_GlobalBoot *global);
-extern int CONF_Validate(CONF_GlobalBoot *global);
-
 static void conf_global_reset(void)
 {
    int i;
