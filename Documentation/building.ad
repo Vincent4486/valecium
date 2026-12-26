@@ -72,7 +72,8 @@ BuildArch = 'i686'
 BuildType = 'full'
 toolchain = '../os_toolchain'
 KernelName = 'valeciumx'
-IncludeComponents = 'bootloader,kernel,userland,grub'
+ImageComponents = 'bootloader,kernel,userland'
+BootSystem = 'system'
 BootType = 'bios'
 ProjVersion = '0.29'
 ----
@@ -173,14 +174,14 @@ Pass variables to `scons` to customize the build. Common options:
 | `BuildConfig` | `debug`, `release` | `debug`
 | `BuildArch` | `i686`, `x86_64`, `aarch64` | `i686`
 | `BuildType` | `full`, `kernel`, `usr`, `image`, `bootloader` | `full`
-| `IncludeComponents` | Comma-separated: `bootloader`, `kernel`, `userland` | All three
+| `ImageComponents` | Comma-separated: `bootloader`, `kernel`, `userland` | All three
 | `BootSystem` | `grub`, `system` | `grub`
 | `BootType` | `bios`, `efi` | `bios`
 | `KernelName` | Kernel binary name | `valeciumx`
 | `ProjVersion` | Version string | `0.29`
 |===
 
-Components excluded from `IncludeComponents` are neither compiled nor staged
+Components excluded from `ImageComponents` are neither compiled nor staged
 into the image.
 
 === Examples
@@ -200,13 +201,13 @@ scons BuildType=kernel
 scons BuildType=image
 
 # Use the custom bootloader
-scons BootSystem=system IncludeComponents=bootloader,kernel,userland
+scons BootSystem=system ImageComponents=bootloader,kernel,userland
 
 # EFI boot for x86_64
 scons BuildArch=x86_64 BootType=efi
 
 # Build an x86_64 bootloader image without kernel or userland
-scons BuildArch=x86_64 BootType=bios BootSystem=system IncludeComponents=bootloader
+scons BuildArch=x86_64 BootType=bios BootSystem=system ImageComponents=bootloader
 ----
 
 === Build Modes
@@ -285,7 +286,7 @@ Generates bootable disk image from pre-built kernel and userspace.
 scons BuildType=bootloader
 ----
 
-Builds the custom bootloader (stage1 `boot.bin` and stage2 `core.bin`) without the kernel or userspace. Requires `bootloader` in `IncludeComponents`.
+Builds the custom bootloader (stage1 `boot.bin` and stage2 `core.bin`) without the kernel or userspace. Requires `bootloader` in `ImageComponents`.
 
 == Running and Testing
 
@@ -494,7 +495,7 @@ All documentation files use AsciiDoc format (`.ad` files) and are processed thro
 
 === v2.1
 
-Added IncludeComponents option for selecting bootloader, kernel and userland components.
+Added ImageComponents option for selecting bootloader, kernel and userland components.
 
 === v2.0
 

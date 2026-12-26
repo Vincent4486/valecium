@@ -33,7 +33,7 @@ if not ConfigPath.exists():
         "KernelType": "generic",
         "BootType": "bios",
         "BootSystem": "grub",
-        "IncludeComponents": DefaultComponents,
+        "ImageComponents": DefaultComponents,
     }
     with open(ConfigPath, "w", encoding="utf-8") as CfgFile:
         for Key, Value in DefaultConfig.items():
@@ -84,7 +84,7 @@ Vars.Add(
     "ProjVersion", help="Kernel version string in MAJOR.MINOR form", default="0.29"
 )
 Vars.Add(
-    "IncludeComponents",
+    "ImageComponents",
     help="Comma-separated components to include: bootloader,kernel,userland",
     default=DefaultComponents,
 )
@@ -181,35 +181,35 @@ VariantDir = (
 BuildType = TargetEnvironment["BuildType"]
 StageDir = os.path.abspath(os.path.join(VariantDir, "img"))
 
-IncludedComponents = {
+SelectedComponents = {
     Component.strip().lower()
-    for Component in TargetEnvironment["IncludeComponents"].split(",")
+    for Component in TargetEnvironment["ImageComponents"].split(",")
     if Component.strip()
 }
-UnknownComponents = sorted(IncludedComponents - set(SupportedComponents))
+UnknownComponents = sorted(SelectedComponents - set(SupportedComponents))
 if UnknownComponents:
     raise ValueError(
-        f"Unsupported IncludeComponents values: {UnknownComponents}. "
+        f"Unsupported ImageComponents values: {UnknownComponents}. "
         f"Supported: {list(SupportedComponents)}"
     )
 TargetEnvironment["ImageStagingDirectory"] = StageDir
 TargetEnvironment["BootloaderComponents"] = {}
 TargetEnvironment["KernelComponents"] = {}
-TargetEnvironment["IncludedComponents"] = tuple(sorted(IncludedComponents))
+TargetEnvironment["SelectedComponents"] = tuple(sorted(SelectedComponents))
 
 UserLibraries = []
 UserApplications = []
 Export("UserLibraries", "UserApplications")
 
-if BuildType in ("full", "usr", "image") and "userland" in IncludedComponents:
+if BuildType in ("full", "usr", "image") and "userland" in SelectedComponents:
     SConscript("usr/SConscript", variant_dir=f"{VariantDir}/usr", duplicate=0)
 
-if BuildType in ("full", "kernel", "image") and "kernel" in IncludedComponents:
+if BuildType in ("full", "kernel", "image") and "kernel" in SelectedComponents:
     SConscript("kernel/SConscript", variant_dir=f"{VariantDir}/kernel", duplicate=0)
 
 if (
     BuildType in ("full", "bootloader", "image")
-    and "bootloader" in IncludedComponents
+    and "bootloader" in SelectedComponents
 ):
     SConscript("boot/SConscript", variant_dir=f"{VariantDir}/boot", duplicate=0)
 

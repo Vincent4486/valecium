@@ -119,7 +119,7 @@ def BuildDisk(
     Architecture = EnvironmentObject.get("BuildArch", "i686")
     BootType = EnvironmentObject.get("BootType", "bios")
     BootSystem = EnvironmentObject.get("BootSystem", "grub")
-    Components = set(EnvironmentObject.get("IncludedComponents", ()))
+    Components = set(EnvironmentObject.get("SelectedComponents", ()))
 
     BuildTag = f"{Architecture}_{EnvironmentObject['BuildConfig']}"
     Stage = EnvironmentObject.get(
@@ -288,7 +288,7 @@ ImageConfig = Value(
             str(BuildEnvironment["BuildConfig"]),
             str(BuildEnvironment.get("BootType", "bios")),
             str(BuildEnvironment.get("BootSystem", "grub")),
-            ",".join(BuildEnvironment.get("IncludedComponents", ())),
+            ",".join(BuildEnvironment.get("SelectedComponents", ())),
         )
     )
 )
