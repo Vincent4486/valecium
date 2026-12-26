@@ -50,55 +50,18 @@ static int s_CursorY = 0;
 
 static void init_palette(void)
 {
-   static const uint8_t dac16[16][3] = {
-      {0, 0, 0},     /* 0  black        */
-      {0, 0, 42},    /* 1  blue         */
-      {0, 42, 0},    /* 2  green        */
-      {0, 42, 42},   /* 3  cyan         */
-      {42, 0, 0},    /* 4  red          */
-      {42, 0, 42},   /* 5  magenta      */
-      {42, 21, 0},   /* 6  brown        */
-      {42, 42, 42},  /* 7  light grey   */
-      {21, 21, 21},  /* 8  dark grey    */
-      {21, 21, 63},  /* 9  light blue   */
-      {21, 63, 21},  /* 10 light green  */
-      {21, 63, 63},  /* 11 light cyan   */
-      {63, 21, 21},  /* 12 light red    */
-      {63, 21, 63},  /* 13 light magenta*/
-      {63, 63, 21},  /* 14 yellow       */
-      {63, 63, 63},  /* 15 white        */
-   };
-
    int idx = 0;
 
-   /* Entries 0-15: standard VGA colours */
-   for (int i = 0; i < 16; i++)
-   {
-      for (int c = 0; c < 3; c++)
-         s_VgaPal256[idx][c] = dac16[i][c];
-      idx++;
-   }
-
-   /* Entries 16-231: 6x6x6 colour cube */
-   for (int r = 0; r < 6; r++)
-      for (int g = 0; g < 6; g++)
-         for (int b = 0; b < 6; b++)
+   /* 8x8x4 palette preserves light colour tints that a 6x6x6 cube loses. */
+   for (int r = 0; r < 8; r++)
+      for (int g = 0; g < 8; g++)
+         for (int b = 0; b < 4; b++)
          {
-            s_VgaPal256[idx][0] = r * 63u / 5;
-            s_VgaPal256[idx][1] = g * 63u / 5;
-            s_VgaPal256[idx][2] = b * 63u / 5;
+            s_VgaPal256[idx][0] = (uint8_t)(r * 63 / 7);
+            s_VgaPal256[idx][1] = (uint8_t)(g * 63 / 7);
+            s_VgaPal256[idx][2] = (uint8_t)(b * 63 / 3);
             idx++;
          }
-
-   /* Entries 232-255: 24-step grey ramp */
-   for (int i = 0; i < 24; i++)
-   {
-      uint8_t grey = i * 63u / 23;
-      s_VgaPal256[idx][0] = grey;
-      s_VgaPal256[idx][1] = grey;
-      s_VgaPal256[idx][2] = grey;
-      idx++;
-   }
 
    /* Upload to VGA DAC – index auto-increments after each write */
    outb(VGA_DAC_WRITE_IDX, 0);
