@@ -107,5 +107,6 @@ void putb(unsigned long long val);   /* Write unsigned long long as binary. */
 void putp(const void *ptr);          /* Write pointer as 0x hex. */
 
 /* Log messages controlled. */
+void Video_SetLogLevel(int log_level);
 void logfmt(int log_type, const char *fmt, ...)
     __attribute__((format(printf, 2, 3)));

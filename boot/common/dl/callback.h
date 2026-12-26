@@ -32,6 +32,7 @@ struct __attribute__((packed)) DL_CallbackOperations
    uint32_t (*Video_GetHeight)(void);
    int (*Video_IsText)(void);
    void (*Video_ClearScreen)(Video_Color color);
+   void (*Video_SetLogLevel)(int log_level);
    void (*logfmt)(int log_type, const char *fmt, ...)
        __attribute__((format(printf, 2, 3)));
 };

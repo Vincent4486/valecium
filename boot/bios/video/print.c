@@ -26,6 +26,11 @@ static void put_signed(long long val, unsigned radix, const char *digits,
 
 static const char s_HexLower[] = "0123456789abcdef";
 static const char s_HexUpper[] = "0123456789ABCDEF";
+#ifdef RELEASE
+static int s_LogLevel = LOG_WARNING;
+#else
+static int s_LogLevel = LOG_INFO;
+#endif
 
 static void put_reverse(const char *buf, int len)
 {
@@ -324,12 +329,12 @@ void vprintf(const char *fmt, va_list args)
    }
 }
 
+void Video_SetLogLevel(int log_level) { s_LogLevel = log_level; }
+
 void logfmt(int log_type, const char *fmt, ...)
 {
-#ifdef RELEASE
-   if (log_type == LOG_INFO)
+   if (log_type < s_LogLevel)
       return;
-#endif
 
    switch (log_type)
    {

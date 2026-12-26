@@ -484,6 +484,7 @@ static int init_main_boot(void)
    s_DlCallbackOps.GetSize = s_BootParams.corefs_ops->GetSize;
    s_DlCallbackOps.Seek = s_BootParams.corefs_ops->Seek;
    s_DlCallbackOps.Video_ClearScreen = Video_ClearScreen;
+   s_DlCallbackOps.Video_SetLogLevel = Video_SetLogLevel;
    s_DlCallbackOps.Video_GetHeight = Video_GetHeight;
    s_DlCallbackOps.Video_IsText = Video_IsText;
    s_DlCallbackOps.Video_GetWidth = Video_GetWidth;
@@ -618,12 +619,15 @@ int main(const BootParams *boot_params)
       return rc;
 
 #ifdef DEBUG
+   Video_SetLogLevel(LOG_INFO);
    print_available_outputs();
    print_memory_map();
    print_boot_drive_number();
    print_bios_drive_list();
    print_corefs_memory_address();
    print_stage3_fs_location();
+#else
+   Video_SetLogLevel(LOG_WARNING);
 #endif
 
    rc = init_fs();
@@ -638,12 +642,12 @@ int main(const BootParams *boot_params)
    if (rc != SUCCESS)
       return rc;
 
-   g_MainBootOperations.CONF_GetGlobal(&conf);
-
    rc = init_kb();
    if (rc != SUCCESS)
       return rc;
 
+   g_MainBootOperations.CONF_GetGlobal(&conf);
+   
    int selected = -1;
    if (conf && conf->profile_count > 0)
    {
