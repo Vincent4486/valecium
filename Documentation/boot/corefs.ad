@@ -71,12 +71,14 @@ static const FatOperations fs_exports
         .Open = corefs_Open,
         .Read = corefs_Read,
         .Close = corefs_Close,
+        .GetSize = corefs_GetSize,
+        .Seek = corefs_Seek,
         .DISK_Read = DISK_Read,
         .DISK_ReadLBA = DISK_ReadLBA,
 };
 ----
 
-All three drivers (FAT, ext2, ISO 9660) export the same six-member
+All three drivers (FAT, ext2, ISO 9660) export the same eight-member
 operations struct:
 
 [source,c]
@@ -139,7 +141,7 @@ stage2 entry (real mode, 0x7E00)
         |     +-- find partition matching label/UUID, mount it
         |
         +-- corefs->Open("/boot/libTheBootloader-<ver>_<config>.so")
-        +-- corefs->Read(...)   -- into the stage3 window at 0x100000 (512 KB)
+        +-- corefs->GetSize / Seek / Read  -- into the dynamic top-of-RAM stage3 window
         +-- corefs->Close(...)
         |
         +-- patch "VLSO" signature with the DL callback struct
@@ -171,8 +173,8 @@ also shared between the modules.
 |Read-only filesystem driver: partition probing, directory traversal, file reads. One module per image.
 
 |`stage3_buf`
-|`0x100000` (512 KB)
-|Fixed window that receives `libTheBootloader.so` before it is dynamically loaded. It sits outside stage2 `.bss`, so the module at `0x90000` can no longer collide with stage2 statics.
+|top of usable RAM
+|Dynamic window sized from the stage3 ELF headers. It sits outside stage2 `.bss` and the kernel at `0x100000`, and its block is reclaimed after the kernel jump.
 
 |Stage2 stack
 |`0x9FC00`
@@ -182,12 +184,16 @@ also shared between the modules.
 Constraints:
 
 * All corefs modules are linked at the same address (`0x90000`) because only one is ever present in a given boot image.
-* Stage2 and its `.bss` must fit between `0x7E00` and `0x90000` (~545 KB). They currently end at `0x1E6AB`, which leaves the module room and keeps it out of stage2 statics.
-* The module must fit between `0x90000` and the stack top at `0x9FC00` (roughly 63 KB; the largest module, fat, occupies `0x717F` including its own `.bss`).
-* The corefs module must fit between `0x90000` and the stack at `0x9FC00` (roughly 63 KB; current modules are about 8-12 KB).
-* The driver runs with real-mode BIOS services available (via the `disk.S` thunk) because `DISK_Read` ultimately issues INT 13h.
+* Stage2 and its `.bss` fit between `0x7E00` and `0x90000` (~544 KiB max).
+* The corefs module must fit between `0x90000` and `0x9BC00` (`47 KiB` max, including `.bss`).
+* `GetSize` and `Seek` are exported so stage2 can inspect ELF headers and size the dynamic stage3 window.
+* The driver runs with real-mode BIOS services available (via the `disk.S` thunk) because `DISK_Read` ultimately issues INT 13h. High-memory buffers must go through the driver's buffered `Read`, not raw `DISK_ReadLBA`.
 
 == Revision History
+
+=== v2.2
+
+Added `GetSize` and `Seek` to corefs exports; stage3 moved to a dynamic top-of-RAM window.
 
 === v2.1
 

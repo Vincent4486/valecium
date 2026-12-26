@@ -79,6 +79,8 @@ struct Iso9660Operations
    int (*Open)(const char *);
    int (*Read)(int, void *, int);
    int (*Close)(int);
+   int (*GetSize)(int);
+   int (*Seek)(int, uint32_t);
    int (*DISK_Read)(uint8_t, uint16_t, uint8_t, uint8_t, uint8_t, void *);
    int (*DISK_ReadLBA)(uint8_t, uint64_t, uint16_t, void *);
 };
@@ -671,6 +673,35 @@ int ISO9660_Read(int drive_id, int fd, void *buffer, int count)
 }
 
 DL_INC
+int ISO9660_GetSize(int drive_id, int fd)
+{
+   if (drive_id < 0 || drive_id >= MAX_DRIVES || !s_Drives[drive_id].used)
+      return -EINVAL;
+
+   Iso9660Drive *drive = &s_Drives[drive_id];
+   if (fd < 0 || fd >= MAX_OPEN_FILES || !drive->open_files[fd].used)
+      return -EBADF;
+
+   return (int)drive->open_files[fd].size;
+}
+
+DL_INC
+int ISO9660_Seek(int drive_id, int fd, uint32_t position)
+{
+   if (drive_id < 0 || drive_id >= MAX_DRIVES || !s_Drives[drive_id].used)
+      return -EINVAL;
+
+   Iso9660Drive *drive = &s_Drives[drive_id];
+   if (fd < 0 || fd >= MAX_OPEN_FILES || !drive->open_files[fd].used)
+      return -EBADF;
+
+   Iso9660File *f = &drive->open_files[fd];
+   if (position > f->size) return -EINVAL;
+   f->position = position;
+   return SUCCESS;
+}
+
+DL_INC
 int ISO9660_Close(int drive_id, int fd)
 {
    Iso9660Drive *drive;
@@ -720,12 +751,24 @@ static int corefs_Read(int fd, void *buffer, int count)
 
 static int corefs_Close(int fd) { return ISO9660_Close(s_CoreFsDriveId, fd); }
 
+static int corefs_GetSize(int fd)
+{
+   return ISO9660_GetSize(s_CoreFsDriveId, fd);
+}
+
+static int corefs_Seek(int fd, uint32_t position)
+{
+   return ISO9660_Seek(s_CoreFsDriveId, fd, position);
+}
+
 static const Iso9660Operations fs_exports
     __attribute__((section(".exports"), used)) = {
         .Initialize = corefs_Initialize,
         .Open = corefs_Open,
         .Read = corefs_Read,
         .Close = corefs_Close,
+        .GetSize = corefs_GetSize,
+        .Seek = corefs_Seek,
         .DISK_Read = DISK_Read,
         .DISK_ReadLBA = DISK_ReadLBA,
 };

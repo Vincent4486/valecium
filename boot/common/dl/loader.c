@@ -462,6 +462,74 @@ void *DL_LoadLibrary(void *file_data, size_t file_size, size_t capacity)
    return h;
 }
 
+int DL_ComputeLoadedSize(const void *file_header, size_t file_size,
+                        void *section_headers, uint32_t shnum,
+                        size_t *out_size)
+{
+   if (!file_header || !section_headers || !out_size || shnum == 0)
+      return -EINVAL;
+
+   const unsigned char *ident = (const unsigned char *)file_header;
+   if (ident[EI_MAG0] != ELFMAG0 || ident[EI_MAG1] != ELFMAG1 ||
+       ident[EI_MAG2] != ELFMAG2 || ident[EI_MAG3] != ELFMAG3 ||
+       ident[EI_CLASS] != ELFCLASS_EXPECTED || ident[EI_DATA] != 1 ||
+       ident[EI_VERSION] != 1)
+      return -EINVAL;
+
+   ElfEhdr *ehdr = (ElfEhdr *)file_header;
+   ElfShdr *shdr = (ElfShdr *)section_headers;
+   if (ehdr->e_shentsize != sizeof(ElfShdr) || ehdr->e_shnum != shnum ||
+       !file_range_valid(file_size, ehdr->e_shoff,
+                         (uint64_t)shnum * ehdr->e_shentsize))
+      return -EINVAL;
+
+   for (int i = 0; i < ehdr->e_shnum; i++)
+   {
+      if (shdr[i].sh_size > UINTPTR_MAX - shdr[i].sh_addr)
+         return -EINVAL;
+      if (shdr[i].sh_type != SHT_NOBITS &&
+          !file_range_valid(file_size, shdr[i].sh_offset, shdr[i].sh_size))
+         return -EINVAL;
+   }
+
+   size_t image_size = file_size;
+   for (int i = 0; i < ehdr->e_shnum; i++)
+   {
+      if (shdr[i].sh_type != SHT_NOBITS || shdr[i].sh_size == 0)
+         continue;
+      size_t offset = shdr[i].sh_offset;
+      size_t size = shdr[i].sh_size;
+      size_t gap = 0;
+      for (int j = 0; j < ehdr->e_shnum; j++)
+      {
+         if (!(shdr[j].sh_flags & 2) || shdr[j].sh_type == SHT_NOBITS ||
+             shdr[j].sh_size == 0)
+            continue;
+         uintptr_t bias = shdr[j].sh_addr - shdr[j].sh_offset;
+         if (shdr[i].sh_addr < bias || shdr[i].sh_addr - bias < offset)
+            return -EINVAL;
+         gap = shdr[i].sh_addr - bias - offset;
+         break;
+      }
+      if (offset > image_size || size > (size_t)-1 - image_size - gap ||
+          ehdr->e_shoff < offset || gap > (size_t)-1 - image_size)
+         return -EINVAL;
+      size += gap;
+      if (size > (size_t)-1 - image_size) return -ENOMEM;
+      ehdr->e_shoff += size;
+      for (int j = 0; j < ehdr->e_shnum; j++)
+      {
+         if (j != i && shdr[j].sh_offset >= offset)
+            shdr[j].sh_offset += size;
+      }
+      shdr[i].sh_offset = offset + gap;
+      image_size += size;
+   }
+
+   *out_size = image_size;
+   return SUCCESS;
+}
+
 _DL_FORCE_EXCLUDE
 void *DL_LoadSymbol(void *handle, const char *symbol)
 {

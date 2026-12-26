@@ -166,6 +166,8 @@ struct Ext2Operations
    int (*Open)(const char *);
    int (*Read)(int, void *, int);
    int (*Close)(int);
+   int (*GetSize)(int);
+   int (*Seek)(int, uint32_t);
    int (*DISK_Read)(uint8_t, uint16_t, uint8_t, uint8_t, uint8_t, void *);
    int (*DISK_ReadLBA)(uint8_t, uint64_t, uint16_t, void *);
 };
@@ -1048,6 +1050,35 @@ int EXT2_Read(int drive_id, int fd, void *buffer, int count)
 }
 
 DL_INC
+int EXT2_GetSize(int drive_id, int fd)
+{
+   if (drive_id < 0 || drive_id >= MAX_DRIVES || !s_Drives[drive_id].used)
+      return -EINVAL;
+
+   Ext2Drive *drive = &s_Drives[drive_id];
+   if (fd < 0 || fd >= MAX_OPEN_FILES || !drive->open_files[fd].used)
+      return -EBADF;
+
+   return (int)drive->open_files[fd].size;
+}
+
+DL_INC
+int EXT2_Seek(int drive_id, int fd, uint32_t position)
+{
+   if (drive_id < 0 || drive_id >= MAX_DRIVES || !s_Drives[drive_id].used)
+      return -EINVAL;
+
+   Ext2Drive *drive = &s_Drives[drive_id];
+   if (fd < 0 || fd >= MAX_OPEN_FILES || !drive->open_files[fd].used)
+      return -EBADF;
+
+   Ext2File *f = &drive->open_files[fd];
+   if (position > f->size) return -EINVAL;
+   f->position = position;
+   return SUCCESS;
+}
+
+DL_INC
 int EXT2_Close(int drive_id, int fd)
 {
    Ext2Drive *drive;
@@ -1097,12 +1128,24 @@ static int corefs_Read(int fd, void *buffer, int count)
 
 static int corefs_Close(int fd) { return EXT2_Close(s_CoreFsDriveId, fd); }
 
+static int corefs_GetSize(int fd)
+{
+   return EXT2_GetSize(s_CoreFsDriveId, fd);
+}
+
+static int corefs_Seek(int fd, uint32_t position)
+{
+   return EXT2_Seek(s_CoreFsDriveId, fd, position);
+}
+
 static const Ext2Operations fs_exports
     __attribute__((section(".exports"), used)) = {
         .Initialize = corefs_Initialize,
         .Open = corefs_Open,
         .Read = corefs_Read,
         .Close = corefs_Close,
+        .GetSize = corefs_GetSize,
+        .Seek = corefs_Seek,
         .DISK_Read = DISK_Read,
         .DISK_ReadLBA = DISK_ReadLBA,
 };

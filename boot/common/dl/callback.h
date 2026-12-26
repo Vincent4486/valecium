@@ -24,6 +24,8 @@ struct __attribute__((packed)) DL_CallbackOperations
    int (*Open)(const char *path);
    int (*Read)(int fd, void *buffer, int count);
    int (*Close)(int fd);
+   int (*GetSize)(int fd);
+   int (*Seek)(int fd, uint32_t offset);
    int (*Video_PutChar)(char c, int x, int y, Video_Color color);
    int (*Video_PutPixel)(Video_Color color, int x, int y);
    uint32_t (*Video_GetWidth)(void);

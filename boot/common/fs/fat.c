@@ -169,6 +169,8 @@ struct FatOperations
    int (*Open)(const char *);
    int (*Read)(int, void *, int);
    int (*Close)(int);
+   int (*GetSize)(int);
+   int (*Seek)(int, uint32_t);
    int (*DISK_Read)(uint8_t, uint16_t, uint8_t, uint8_t, uint8_t, void *);
    int (*DISK_ReadLBA)(uint8_t, uint64_t, uint16_t, void *);
 };
@@ -1132,6 +1134,61 @@ int FAT_Read(int drive_id, int fd, void *buffer, int count)
 }
 
 DL_INC
+int FAT_GetSize(int drive_id, int fd)
+{
+   if (drive_id < 0 || drive_id >= MAX_DRIVES || !s_Drives[drive_id].used)
+      return -EINVAL;
+
+   FatDrive *drive = &s_Drives[drive_id];
+   if (fd < 0 || fd >= MAX_OPEN_FILES || !drive->open_files[fd].used)
+      return -EBADF;
+
+   return (int)drive->open_files[fd].size;
+}
+
+DL_INC
+int FAT_Seek(int drive_id, int fd, uint32_t position)
+{
+   if (drive_id < 0 || drive_id >= MAX_DRIVES || !s_Drives[drive_id].used)
+      return -EINVAL;
+
+   FatDrive *drive = &s_Drives[drive_id];
+   if (fd < 0 || fd >= MAX_OPEN_FILES || !drive->open_files[fd].used)
+      return -EBADF;
+
+   FatFile *f = &drive->open_files[fd];
+   if (position > f->size) return -EINVAL;
+
+   if (position == 0 || position == f->size)
+   {
+      f->position = position;
+      f->current_cluster = f->start_cluster;
+      f->cluster_sector = 0;
+      f->byte_offset = 0;
+      return SUCCESS;
+   }
+
+   uint32_t cluster_size =
+       (uint32_t)drive->sectors_per_cluster * drive->bytes_per_sector;
+   if (cluster_size == 0) return -EIO;
+
+   uint32_t target_cluster = f->start_cluster;
+   uint32_t clusters_to_skip = position / cluster_size;
+   for (uint32_t c = 0; c < clusters_to_skip; c++)
+   {
+      target_cluster = fat_next_cluster(drive, target_cluster);
+      if (target_cluster >= FAT12_EOC) return -EIO;
+   }
+
+   uint32_t in_cluster = position % cluster_size;
+   f->position = position;
+   f->current_cluster = target_cluster;
+   f->cluster_sector = in_cluster / drive->bytes_per_sector;
+   f->byte_offset = in_cluster % drive->bytes_per_sector;
+   return SUCCESS;
+}
+
+DL_INC
 int FAT_Close(int drive_id, int fd)
 {
    FatDrive *drive;
@@ -1181,12 +1238,24 @@ static int corefs_Read(int fd, void *buffer, int count)
 
 static int corefs_Close(int fd) { return FAT_Close(s_CoreFsDriveId, fd); }
 
+static int corefs_GetSize(int fd)
+{
+   return FAT_GetSize(s_CoreFsDriveId, fd);
+}
+
+static int corefs_Seek(int fd, uint32_t position)
+{
+   return FAT_Seek(s_CoreFsDriveId, fd, position);
+}
+
 static const FatOperations fs_exports
     __attribute__((section(".exports"), used)) = {
         .Initialize = corefs_Initialize,
         .Open = corefs_Open,
         .Read = corefs_Read,
         .Close = corefs_Close,
+        .GetSize = corefs_GetSize,
+        .Seek = corefs_Seek,
         .DISK_Read = DISK_Read,
         .DISK_ReadLBA = DISK_ReadLBA,
 };

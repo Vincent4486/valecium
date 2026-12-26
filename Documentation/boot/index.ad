@@ -40,16 +40,20 @@ scons BootSystem=system
 Output (in `build/<arch>_<config>/boot/`):
 
 * `boot.bin` — Stage1 MBR boot sector (raw binary, 512 bytes)
-* `core.bin` — Stage2 protected mode loader (raw binary; stage3 is loaded into a fixed 512 KiB window at `0x100000`)
+* `core.bin` — Stage2 protected mode loader (raw binary; stage3 is loaded into a dynamic window at the top of usable RAM)
 * `corefs_fat.bin`, `corefs_ext2.bin`, `corefs_iso9660.bin` — Filesystem driver modules (one is merged into the boot image)
 * `libTheBootloader-<version>_<buildconfig>.so` — Stage3, dynamically loaded by stage2
 * `boot.efi` — EFI bootloader (stub, not yet functional)
 
 == Revision History
 
+=== v3.2
+
+Updated stage3 placement to a dynamic top-of-RAM window.
+
 === v3.1
 
-Stage3 is loaded into a fixed 512 KiB window at `0x100000` instead of a buffer inside stage2 `.bss`, so `core.bin` no longer carries it.
+Stage3 is loaded into a dynamic window at the top of usable RAM, outside stage2 `.bss` and away from the kernel at `0x100000`.
 
 === v3.0
 

@@ -41,7 +41,7 @@ See also: link:index.html[Main Boot Page], link:efi-boot.html[EFI Boot Process],
 
 |Stage 3
 |Dynamic loading
-|Reads `/boot/libTheBootloader-<version>_<config>.so` through the corefs filesystem into a fixed 512 KiB window at `0x100000`, patches the "VLSO" callback structure and resolves the ELF relocations in place.
+|Reads `/boot/libTheBootloader-<version>_<config>.so` through corefs into a dynamically sized window at the top of usable RAM, patches the "VLSO" callback structure and resolves the ELF relocations in place.
 
 |Stage 3
 |Boot menu
@@ -55,7 +55,8 @@ See also: link:index.html[Main Boot Page], link:efi-boot.html[EFI Boot Process],
 == Memory Map
 
 Stage1, stage2 and the corefs module are in the first megabyte of
-conventional memory. Stage3 is loaded exactly at 1MiB, with a fixed 512 KiB window. 
+conventional memory. Stage3 is loaded into a dynamically sized window at
+the top of usable RAM, away from the kernel at 1 MiB.
 
 image::bios-boot-memory-map.svg[BIOS/i686 boot memory map]
 
@@ -65,7 +66,8 @@ Key addresses:
 * `0x07E00` — stage2 (`core.bin`)
 * `0x90000` — corefs module
 * `0x9FC00` — stage2 stack top
-* `0x100000` — stage3 buffer and kernel start
+* `0x100000` — kernel start
+* top of usable RAM — dynamic stage3 window
 
 === Low memory used by disk.S
 
@@ -99,19 +101,23 @@ alias the VBE buffers that `detect.S` fills.
 
 === Kernel loading (future)
 
-The kernel is loaded at `0x100000`, the same address as the stage3 buffer, which means stage3 will be overwritten by the kernel. Therefore, stage3 will perform a handoff.
-
-. Stage 3 copies some of the code of itself to lower memory region that is unused.
-. It loads the kernel to `0x100000` and jumps to the kernel with multiboot info.
+Stage3 runs from the top of usable RAM, so the kernel can be loaded at
+`0x100000` without overwriting it. Stage3 loads the kernel through corefs
+and jumps to it with the Multiboot2 information; no low-memory trampoline
+is required. Direct `DISK_ReadLBA` callers must still stay below 1 MiB.
 
 == Current Implementation Status
 
 * Stage 1: Full MBR bootsector with LBA INT 13h support, El Torito no-emulation detection and metadata patching via the "VLSP" signature
 * Stage 2: A20 gate, GDT, protected mode switch, video output (VBE/VGA/VGA text/UART), corefs filesystem init, stage3 dynamic loading and configuration parsing — implemented; stops at the boot menu
-* Stage 3: Implemented as `libTheBootloader.so` (filesystem access, config parsing, boot menu), loaded into the window at `0x100000`
-* Kernel loading and the final handoff: Not yet implemented; the planned trampoline handoff is described above
+* Stage 3: Implemented as `libTheBootloader.so` (filesystem access, config parsing, boot menu), loaded into a dynamic window at the top of usable RAM
+* Kernel loading and the final handoff: Not yet implemented
 
 == Revision History
+
+=== v3.2
+
+Stage3 moved to a dynamic top-of-RAM window; removed the low-memory trampoline plan.
 
 === v3.1
 

@@ -28,8 +28,8 @@ static void print_stage3_fs_location(void);
 #define MBI_TAG_MMAP 6
 #define MBI_TAG_FRAMEBUFFER 8
 
-#define STAGE3_BUF_ADDR 0x100000
-#define STAGE3_BUF_SIZE (512 * 1024)
+#define STAGE3_ALIGN 0x1000u
+#define STAGE3_MIN_ADDR 0x200000u
 
 struct CoreFsOperations
 {
@@ -38,6 +38,8 @@ struct CoreFsOperations
    int (*Open)(const char *);
    int (*Read)(int, void *, int);
    int (*Close)(int);
+   int (*GetSize)(int);
+   int (*Seek)(int, uint32_t);
    int (*DISK_Read)(uint8_t drive, uint16_t cylinder, uint8_t sector,
                     uint8_t head, uint8_t count, void *buffer);
    int (*DISK_ReadLBA)(uint8_t drive, uint64_t lba, uint16_t count,
@@ -80,6 +82,83 @@ int g_PreferredOutput = OUTPUT_VGATEXT;
 
 static BootParams s_BootParams = {0};
 static DL_CallbackOperations s_DlCallbackOps = {0};
+static uint8_t s_Stage3Shdrs[4096];
+
+static int corefs_read_exact(int fd, void *buffer, uint32_t count)
+{
+   uint8_t *dst = (uint8_t *)buffer;
+   uint32_t done = 0;
+
+   while (done < count)
+   {
+      int rc = s_BootParams.corefs_ops->Read(fd, dst + done,
+                                             (int)(count - done));
+      if (rc <= 0) return rc < 0 ? rc : -EIO;
+      done += (uint32_t)rc;
+   }
+
+   return SUCCESS;
+}
+
+static bool find_stage3_window(size_t size, uint8_t **out)
+{
+   if (!out || size == 0) return false;
+
+   uint8_t *base = (uint8_t *)s_BootParams.mbi_tags;
+   if (!base) return false;
+
+   uint32_t total_size = *(uint32_t *)(base - 8);
+   if (total_size < 16 || total_size > 0x1000) return false;
+
+   uint8_t *end = base + total_size - 8;
+   uint8_t *ptr = base;
+   uint64_t best = 0;
+
+   while (ptr + 8 <= end)
+   {
+      uint32_t type = *(uint32_t *)ptr;
+      uint32_t tag_size = *(uint32_t *)(ptr + 4);
+      if (tag_size < 8 || tag_size > (size_t)(end - ptr)) return false;
+      if (type == MBI_TAG_END) break;
+
+      if (type == MBI_TAG_MMAP && tag_size >= 16)
+      {
+         uint32_t entry_size = *(uint32_t *)(ptr + 8);
+         if (entry_size < 20 || (tag_size - 16) % entry_size != 0)
+            return false;
+         uint32_t count = (tag_size - 16) / entry_size;
+         uint8_t *entry = ptr + 16;
+
+         for (uint32_t i = 0; i < count; i++, entry += entry_size)
+         {
+            uint64_t region_base = *(uint64_t *)entry;
+            uint64_t region_len = *(uint64_t *)(entry + 8);
+            uint32_t region_type = *(uint32_t *)(entry + 16);
+            if (region_type != 1 || region_len == 0) continue;
+            if (region_base >= 0xFFFFFFFFULL) continue;
+
+            uint64_t region_end = region_base + region_len;
+            if (region_end < region_base || region_end > 0xFFFFFFFFULL)
+               region_end = 0xFFFFFFFFULL;
+            if (region_end <= region_base) continue;
+            if (region_end - region_base < size) continue;
+
+            uint64_t candidate =
+                (region_end - size) & ~(uint64_t)(STAGE3_ALIGN - 1);
+            if (candidate < region_base || candidate < STAGE3_MIN_ADDR)
+               continue;
+            if (candidate > best) best = candidate;
+         }
+      }
+
+      ptr += tag_size;
+      ptr = (uint8_t *)(((uintptr_t)ptr + 7) & ~(uintptr_t)7);
+   }
+
+   if (best == 0 || best > UINTPTR_MAX) return false;
+   *out = (uint8_t *)(uintptr_t)best;
+   return true;
+}
 
 static int init_framebuffer_info(void)
 {
@@ -178,7 +257,7 @@ static void print_memory_map(void)
          if (size < 16)
             break;
          uint32_t entry_size = *(uint32_t *)(ptr + 8);
-         if (entry_size < 24 || (size - 16) % entry_size != 0)
+         if (entry_size < 20 || (size - 16) % entry_size != 0)
             break;
          /* uint32_t entry_version = *(uint32_t *)(ptr + 12); */
          uint8_t *entry = ptr + 16;
@@ -265,7 +344,7 @@ static int init_fs(void)
 static int init_main_boot(void)
 {
    int rc;
-   
+
    logfmt(LOG_INFO, "Loading libTheBootloader.\n");
 
    int fd = s_BootParams.corefs_ops->Open(THEBOOTLOADER_SO_PATH);
@@ -275,34 +354,118 @@ static int init_main_boot(void)
       return fd;
    }
 
-   uint8_t *stage3_buf = (uint8_t *)STAGE3_BUF_ADDR;
-   int total = 0;
-   int callback_found = 0;
-
-   while (total < STAGE3_BUF_SIZE)
+   int file_size = s_BootParams.corefs_ops->GetSize(fd);
+   if (file_size <= 0)
    {
-      rc = s_BootParams.corefs_ops->Read(fd, stage3_buf + total,
-                                         STAGE3_BUF_SIZE - total);
-      if (rc <= 0) break;
-      total += rc;
+      s_BootParams.corefs_ops->Close(fd);
+      logfmt(LOG_ERROR, "  Failed to get size of %s\n", THEBOOTLOADER_SO_PATH);
+      return file_size < 0 ? file_size : -EIO;
    }
 
-   if (total == STAGE3_BUF_SIZE)
+   uint8_t header[64];
+   uint32_t header_len = (uint32_t)file_size < sizeof(header)
+                             ? (uint32_t)file_size
+                             : (uint32_t)sizeof(header);
+   if (header_len < 16)
    {
-      uint8_t extra;
-      rc = s_BootParams.corefs_ops->Read(fd, &extra, 1);
-      if (rc > 0)
-         rc = -ENOMEM;
+      s_BootParams.corefs_ops->Close(fd);
+      return -EINVAL;
    }
 
+   rc = corefs_read_exact(fd, header, header_len);
+   if (rc != SUCCESS)
+   {
+      s_BootParams.corefs_ops->Close(fd);
+      return rc;
+   }
+
+   if (header[0] != 0x7F || header[1] != 'E' || header[2] != 'L' ||
+       header[3] != 'F' || header[5] != 1)
+   {
+      s_BootParams.corefs_ops->Close(fd);
+      return -EINVAL;
+   }
+
+   uint32_t shoff = 0;
+   uint16_t shentsize = 0;
+   uint16_t shnum = 0;
+
+   if (header[4] == 1)
+   {
+      if (header_len < 52) goto bad_elf;
+      shoff = *(uint32_t *)(header + 32);
+      shentsize = *(uint16_t *)(header + 46);
+      shnum = *(uint16_t *)(header + 48);
+   }
+   else if (header[4] == 2)
+   {
+      if (header_len < 64) goto bad_elf;
+      uint64_t shoff64 = *(uint64_t *)(header + 40);
+      if (shoff64 > 0xFFFFFFFFULL) goto bad_elf;
+      shoff = (uint32_t)shoff64;
+      shentsize = *(uint16_t *)(header + 58);
+      shnum = *(uint16_t *)(header + 60);
+   }
+   else
+   {
+      goto bad_elf;
+   }
+
+   if (shnum == 0 || shentsize == 0 || shoff > (uint32_t)file_size)
+      goto bad_elf;
+
+   uint32_t shdr_bytes = (uint32_t)shentsize * shnum;
+   if (shdr_bytes > sizeof(s_Stage3Shdrs) ||
+       shdr_bytes > (uint32_t)file_size - shoff)
+      goto bad_elf;
+
+   if (s_BootParams.corefs_ops->Seek(fd, shoff) != SUCCESS ||
+       corefs_read_exact(fd, s_Stage3Shdrs, shdr_bytes) != SUCCESS ||
+       s_BootParams.corefs_ops->Seek(fd, 0) != SUCCESS)
+   {
+      s_BootParams.corefs_ops->Close(fd);
+      return -EIO;
+   }
+
+   size_t required = 0;
+   rc = DL_ComputeLoadedSize(header, (size_t)file_size, s_Stage3Shdrs, shnum,
+                            &required);
+   if (rc != SUCCESS)
+   {
+      s_BootParams.corefs_ops->Close(fd);
+      logfmt(LOG_ERROR, "  Invalid stage3 ELF header\n");
+      return rc;
+   }
+
+   if (required > (size_t)-1 - (STAGE3_ALIGN - 1))
+   {
+      s_BootParams.corefs_ops->Close(fd);
+      return -ENOMEM;
+   }
+   size_t capacity =
+       (required + (STAGE3_ALIGN - 1)) & ~(size_t)(STAGE3_ALIGN - 1);
+
+   uint8_t *stage3_buf = NULL;
+   if (!find_stage3_window(capacity, &stage3_buf))
+   {
+      s_BootParams.corefs_ops->Close(fd);
+      logfmt(LOG_ERROR, "  No memory for stage3 (%u KiB)\n",
+             (unsigned)(capacity / 1024));
+      return -ENOMEM;
+   }
+
+   logfmt(LOG_INFO, "  Stage3 window: 0x%x (%u KiB)\n",
+          (unsigned)(uintptr_t)stage3_buf, (unsigned)(capacity / 1024));
+
+   rc = corefs_read_exact(fd, stage3_buf, (uint32_t)file_size);
    s_BootParams.corefs_ops->Close(fd);
-
-   if (rc < 0 || total == 0)
+   if (rc != SUCCESS)
    {
       logfmt(LOG_ERROR, "  Failed to read %s\n", THEBOOTLOADER_SO_PATH);
-      return rc < 0 ? rc : -EIO;
+      return rc;
    }
 
+   int total = file_size;
    logfmt(LOG_INFO, "  Read %d bytes from %s\n", total, THEBOOTLOADER_SO_PATH);
 
    // Populate s_DlCallbackOps
@@ -318,6 +481,8 @@ static int init_main_boot(void)
    s_DlCallbackOps.Open = s_BootParams.corefs_ops->Open;
    s_DlCallbackOps.Read = s_BootParams.corefs_ops->Read;
    s_DlCallbackOps.Close = s_BootParams.corefs_ops->Close;
+   s_DlCallbackOps.GetSize = s_BootParams.corefs_ops->GetSize;
+   s_DlCallbackOps.Seek = s_BootParams.corefs_ops->Seek;
    s_DlCallbackOps.Video_ClearScreen = Video_ClearScreen;
    s_DlCallbackOps.Video_GetHeight = Video_GetHeight;
    s_DlCallbackOps.Video_GetWidth = Video_GetWidth;
@@ -325,6 +490,7 @@ static int init_main_boot(void)
    s_DlCallbackOps.Video_PutPixel = Video_PutPixel;
    s_DlCallbackOps.logfmt = logfmt;
 
+   int callback_found = 0;
    for (int i = 0; i + 4 <= total; i++)
    {
       size_t patch_size = sizeof(uintptr_t);
@@ -345,7 +511,7 @@ static int init_main_boot(void)
       return -EINVAL;
    }
 
-   void *handle = DL_LoadLibrary(stage3_buf, (size_t)total, STAGE3_BUF_SIZE);
+   void *handle = DL_LoadLibrary(stage3_buf, (size_t)total, capacity);
    if (!handle)
    {
       logfmt(LOG_ERROR, "  DL_LoadLibrary failed\n");
@@ -360,6 +526,11 @@ static int init_main_boot(void)
 
    logfmt(LOG_INFO, "  Stage3 loaded and resolved successfully.\n");
    return SUCCESS;
+
+bad_elf:
+   s_BootParams.corefs_ops->Close(fd);
+   logfmt(LOG_ERROR, "  Invalid stage3 ELF header\n");
+   return -EINVAL;
 }
 
 static void init_conf(void)
@@ -439,7 +610,8 @@ int main(const BootParams *boot_params)
    int rc;
    if (!boot_params || !boot_params->mbi_tags || !boot_params->corefs_ops ||
        !boot_params->corefs_ops->Initialize || !boot_params->corefs_ops->Open ||
-       !boot_params->corefs_ops->Read || !boot_params->corefs_ops->Close)
+       !boot_params->corefs_ops->Read || !boot_params->corefs_ops->Close ||
+       !boot_params->corefs_ops->GetSize || !boot_params->corefs_ops->Seek)
       return -EINVAL;
 
    s_BootParams = *boot_params;
