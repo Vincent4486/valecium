@@ -120,6 +120,16 @@ CoreEnvironment.AppendUnique(
 )
 CoreEnvironment.Append(LIBS=["gcc"])
 CoreEnvironment.Append(OBJPREFIX="core_")
+CoreEnvironment.Append(
+    CCFLAGS=[
+        "-Os",
+        "-fno-asynchronous-unwind-tables",
+        "-fno-unwind-tables",
+        "-ffunction-sections",
+        "-fdata-sections",
+    ]
+)
+CoreEnvironment.Append(LINKFLAGS=["-Wl,--gc-sections"])
 CoreEnvironment.Append(CPPDEFINES={"CORE": None})
 CoreEnvironment.Append(CPPPATH=[os.path.join(SourcePath, "common")])
 
