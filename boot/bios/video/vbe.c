@@ -8,6 +8,7 @@
 static inline uint32_t pack_rgb(uint8_t r, uint8_t g, uint8_t b);
 static void clear_screen(uint32_t pixel);
 static void draw_glyph(uint8_t c, int x, int y, uint32_t fg);
+static void scroll_up(uint32_t rows);
 
 static int s_Initialized = 0;
 static int s_HasInfo = 0;
@@ -180,6 +181,25 @@ static void draw_glyph(uint8_t c, int x, int y, uint32_t fg)
    }
 }
 
+static void scroll_up(uint32_t rows)
+{
+   uint32_t row_bytes = s_FbPitch;
+   uint32_t copy_bytes = (s_FbH - rows) * row_bytes;
+   uint32_t clear_off = copy_bytes;
+   uint32_t clear_bytes = rows * row_bytes;
+
+   uint32_t *dst = (uint32_t *)s_Fb;
+   uint32_t *src = (uint32_t *)(s_Fb + rows * row_bytes);
+   uint32_t words = copy_bytes / 4;
+   for (uint32_t i = 0; i < words; i++)
+      dst[i] = src[i];
+
+   dst = (uint32_t *)(s_Fb + clear_off);
+   words = clear_bytes / 4;
+   for (uint32_t i = 0; i < words; i++)
+      dst[i] = 0;
+}
+
 /* --- Public API --- */
 
 void VBE_SetInfo(const VBE_Info *info)
@@ -226,20 +246,47 @@ int VBE_PutChar(char c, int x, int y, Video_Color color)
    }
    else if ((x < 0) != (y < 0))
       return -EINVAL;
+   else if ((uint32_t)x >= s_FbW)
+   {
+      x = 0;
+      y += glyph_h;
+   }
 
    switch (c)
    {
    case '\n':
       s_CursorX = 0;
-      s_CursorY += glyph_h;
+      s_CursorY = y + glyph_h;
       break;
    case '\r':
       s_CursorX = 0;
+      s_CursorY = y;
       break;
-   case '\t':
-      s_CursorX = (s_CursorX / (glyph_w * 4) + 1) * (glyph_w * 4);
+   case '\t': {
+      int tab = (x / (glyph_w * 4) + 1) * (glyph_w * 4);
+      if ((uint32_t)(tab + glyph_w) > s_FbW)
+      {
+         s_CursorX = 0;
+         s_CursorY = y + glyph_h;
+      }
+      else
+      {
+         s_CursorX = tab;
+         s_CursorY = y;
+      }
       break;
+   }
    default:
+      if ((uint32_t)(x + glyph_w) > s_FbW)
+      {
+         x = 0;
+         y += glyph_h;
+      }
+      if ((uint32_t)(y + glyph_h) > s_FbH)
+      {
+         scroll_up((uint32_t)glyph_h);
+         y = (int)(s_FbH - (uint32_t)glyph_h);
+      }
       draw_glyph((uint8_t)c, x, y, pack_rgb(color.r, color.g, color.b));
       s_CursorX = x + glyph_w;
       s_CursorY = y;
@@ -248,31 +295,9 @@ int VBE_PutChar(char c, int x, int y, Video_Color color)
 
    if ((uint32_t)(s_CursorY + glyph_h) > s_FbH)
    {
-      uint32_t scroll_rows = (uint32_t)glyph_h;
-      uint32_t row_bytes = s_FbPitch;
-      uint32_t copy_bytes = (s_FbH - scroll_rows) * row_bytes;
-      uint32_t clear_off = copy_bytes;
-      uint32_t clear_bytes = scroll_rows * row_bytes;
-
-      /* memmove-down using word-sized copies. */
-      {
-         uint32_t *dst = (uint32_t *)s_Fb;
-         uint32_t *src = (uint32_t *)(s_Fb + scroll_rows * row_bytes);
-         uint32_t words = copy_bytes / 4;
-         for (uint32_t i = 0; i < words; i++)
-            dst[i] = src[i];
-      }
-
-      /* Zero out the cleared-in bottom region. */
-      {
-         uint32_t *dst = (uint32_t *)(s_Fb + clear_off);
-         uint32_t words = clear_bytes / 4;
-         for (uint32_t i = 0; i < words; i++)
-            dst[i] = 0;
-      }
-
+      scroll_up((uint32_t)glyph_h);
       s_CursorX = 0;
-      s_CursorY = (int)(s_FbH - scroll_rows);
+      s_CursorY = (int)(s_FbH - (uint32_t)glyph_h);
    }
 
    return SUCCESS;
