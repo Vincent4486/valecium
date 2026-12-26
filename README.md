@@ -6,12 +6,11 @@
 
 Valecium OS is a Unix-like operating system that is focused on low-level systems, modular kernel architecture, and study level code.
 
-This repository contains:
+This has:
 
-- A kernel with architecture-specific and architecture-agnostic layers
-- Filesystem, memory, process, and syscall subsystems
-- Small userspace components (`libmath`, `sh`)
-- Build tooling around SCons, QEMU, and a managed cross-toolchain
+- A bootloader
+- A kernel
+- Userspace programs
 
 ## Documentation
 
@@ -26,7 +25,7 @@ Published docs are available at [docs.vyang.org/valecium](https://docs.vyang.org
 
 ## Building
 
-### Native Build
+### Native Build (Linux only)
 
 ```bash
 # Basic dependencies
@@ -72,28 +71,11 @@ Start with [`Documents/devel.ad`](Documents/devel.ad), which covers:
 - Build/development workflow
 - Git and patch submission expectations
 - Coding style, naming, and commenting conventions
-- Architecture separation and HAL strategy (no platform-specific assembly in common code)
+- Architecture separation and HAL strategy
 
 If you plan a larger feature, check [`Documents/roadmap.ad`](Documents/roadmap.ad) to align with current priorities.
-
-## Project Status
-
-Valecium OS is actively developed. Roadmap highlights include:
-
-- Core kernel infrastructure improvements
-- Expanded syscall coverage
-- Filesystem and device capability growth
-- Longer-term advanced features (networking, extended process model)
-
-Track current progress in [`Documents/roadmap.ad`](Documents/roadmap.ad).
 
 ## Licensing
 
 Project licensing summary is in [`COPYING`](COPYING). Individual license texts are in [`LICENCES/`](LICENCES/).
 
-## Support
-
-If you find a bug or want to request a feature, open an issue on the GitHub repository and include:
-
-- Build command used
-- Relevant logs or reproduction steps
