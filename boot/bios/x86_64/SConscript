@@ -3,12 +3,13 @@
 from SCons.Script import File, Return
 
 
-Import("Sources")
 Import("CoreSources")
 
 
 CoreSources += [
+    File("x86_64.S"),
     File("core.S"),
+    File("../i686/detect.S"),
 ]
 
 

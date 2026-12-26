@@ -13,7 +13,7 @@ The custom bootloader is under development. Currently:
 
 * **BIOS i686 stage1** (`boot/bios/i686/boot.S`): MBR bootsector that loads stage2 via INT 13h LBA, with El Torito no-emulation support — **implemented**
 * **BIOS i686 stage2** (`boot/bios/i686/core.S`, `detect.S`, `boot/bios/main.c`): hardware detection (Multiboot2 info structure), A20 gate, GDT, protected mode switch, video setup (VBE/VGA/VGA text/UART), corefs filesystem init, dynamic loading of stage3 and boot configuration parsing — **implemented**, but kernel loading is not yet implemented
-* **BIOS x86_64** (`boot/bios/x86_64/`): Stub only
+* **BIOS x86_64** (`boot/bios/x86_64/`): Stage1/stage2 long-mode BIOS boot implemented, boots through stage3 to the greeter; kernel loading not yet implemented
 * **EFI x86_64 / aarch64** (`boot/efi/`): Stubs only; i686 has no EFI target
 * **Stage3** (`libTheBootloader-<version>_<buildconfig>.so`): Dynamically loaded shared object providing filesystem access, the boot configuration parser and the boot menu — **implemented**
 * **corefs modules** (`corefs_fat.bin`, `corefs_ext2.bin`, `corefs_iso9660.bin`): Standalone filesystem driver modules, linked at `0x90000` and merged into the boot image at install time — **implemented**
@@ -46,6 +46,10 @@ Output (in `build/<arch>_<config>/boot/`):
 * `boot.efi` — EFI bootloader (stub, not yet functional)
 
 == Revision History
+
+=== v3.4
+
+Added x86_64 BIOS bootloader support through the greeter.
 
 === v3.3
 
