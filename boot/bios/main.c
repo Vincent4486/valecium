@@ -310,6 +310,11 @@ static int init_main_boot(void)
    s_DlCallbackOps.DISK_ReadLBA = s_BootParams.corefs_ops->DISK_ReadLBA;
    s_DlCallbackOps.IO_InB = inb;
    s_DlCallbackOps.IO_OutB = outb;
+   s_DlCallbackOps.IO_InW = inw;
+   s_DlCallbackOps.IO_OutW = outw;
+   s_DlCallbackOps.IO_InL = inl;
+   s_DlCallbackOps.IO_OutL = outl;
+   s_DlCallbackOps.Wait = wait;
    s_DlCallbackOps.Open = s_BootParams.corefs_ops->Open;
    s_DlCallbackOps.Read = s_BootParams.corefs_ops->Read;
    s_DlCallbackOps.Close = s_BootParams.corefs_ops->Close;

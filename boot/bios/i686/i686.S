@@ -27,6 +27,53 @@ inb:
 	ret
 
 /* ------------------------------------------------------------------ */
+/*  void outw(uint16_t port, uint16_t val)                             */
+/*  Write one word to an I/O port.                                     */
+/* ------------------------------------------------------------------ */
+.global outw
+.type   outw, @function
+outw:
+	movl	4(%esp), %edx		/* port */
+	movl	8(%esp), %eax		/* val */
+	outw	%ax, %dx
+	ret
+
+/* ------------------------------------------------------------------ */
+/*  uint16_t inw(uint16_t port)                                        */
+/*  Read one word from an I/O port.                                    */
+/* ------------------------------------------------------------------ */
+.global inw
+.type   inw, @function
+inw:
+	movl	4(%esp), %edx		/* port */
+	xorl	%eax, %eax
+	inw	%dx, %ax
+	ret
+
+/* ------------------------------------------------------------------ */
+/*  void outl(uint16_t port, uint32_t val)                             */
+/*  Write one dword to an I/O port.                                    */
+/* ------------------------------------------------------------------ */
+.global outl
+.type   outl, @function
+outl:
+	movl	4(%esp), %edx		/* port */
+	movl	8(%esp), %eax		/* val */
+	outl	%eax, %dx
+	ret
+
+/* ------------------------------------------------------------------ */
+/*  uint32_t inl(uint16_t port)                                        */
+/*  Read one dword from an I/O port.                                   */
+/* ------------------------------------------------------------------ */
+.global inl
+.type   inl, @function
+inl:
+	movl	4(%esp), %edx		/* port */
+	inl	%dx, %eax
+	ret
+
+/* ------------------------------------------------------------------ */
 /*  void wait(uint32_t ms)                                             */
 /*  Busy-wait for approximately the requested number of milliseconds.  */
 /* ------------------------------------------------------------------ */

@@ -9,6 +9,8 @@
 
 #include "backend.h"
 
+#if defined(BOOTLOADER_BIOS) && (defined(I686) || defined(x86_64))
+
 #define PS2_STATUS_PORT 0x64
 #define PS2_DATA_PORT 0x60
 #define PS2_OUTPUT_FULL 0x01
@@ -74,8 +76,14 @@ static const KB_Key s_ExtendedMap[128] = {
 static bool s_Extended;
 static uint32_t s_PauseSkip;
 
+#endif
+
 bool ps2_poll(KB_Key *key)
 {
+#if !defined(BOOTLOADER_BIOS) || (!defined(I686) && !defined(x86_64))
+   (void)key;
+   return false;
+#else
    if (!g_DlCallbackOps || !g_DlCallbackOps->IO_InB) return false;
 
    for (uint32_t i = 0; i < PS2_POLL_LIMIT; i++)
@@ -116,10 +124,15 @@ bool ps2_poll(KB_Key *key)
    }
 
    return false;
+
+#endif
 }
 
 int ps2_initialize(void)
 {
+#if !defined(BOOTLOADER_BIOS) || (!defined(I686) && !defined(x86_64))
+   return -ENODEV;
+#else
    s_Extended = false;
    s_PauseSkip = 0;
 
@@ -133,4 +146,6 @@ int ps2_initialize(void)
    }
 
    return SUCCESS;
+
+#endif
 }

@@ -16,6 +16,11 @@ struct __attribute__((packed)) DL_CallbackOperations
                        void *buffer);
    uint8_t (*IO_InB)(uint16_t port);
    void (*IO_OutB)(uint16_t port, uint8_t val);
+   uint16_t (*IO_InW)(uint16_t port);
+   void (*IO_OutW)(uint16_t port, uint16_t val);
+   uint32_t (*IO_InL)(uint16_t port);
+   void (*IO_OutL)(uint16_t port, uint32_t val);
+   void (*Wait)(uint32_t ms);
    int (*Open)(const char *path);
    int (*Read)(int fd, void *buffer, int count);
    int (*Close)(int fd);

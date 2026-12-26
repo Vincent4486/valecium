@@ -16,11 +16,20 @@
 
 int efi_initialize(void)
 {
+#ifdef BOOTLOADER_EFI
    return -ENODEV;
+#else
+   return -ENODEV;
+#endif
 }
 
 bool efi_poll(KB_Key *key)
 {
+#ifdef BOOTLOADER_EFI
    (void)key;
    return false;
+#else
+   (void)key;
+   return false;
+#endif
 }

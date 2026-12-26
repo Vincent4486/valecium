@@ -9,6 +9,8 @@
 
 #include "backend.h"
 
+#if defined(BOOTLOADER_BIOS) && (defined(I686) || defined(x86_64))
+
 #define UART_DATA 0x3F8
 #define UART_IER  0x3F9
 #define UART_FCR  0x3FA
@@ -113,8 +115,13 @@ static KB_Key ascii_to_key(uint8_t c)
    }
 }
 
+#endif
+
 int uart_initialize(void)
 {
+#if !defined(BOOTLOADER_BIOS) || (!defined(I686) && !defined(x86_64))
+   return -ENODEV;
+#else
    s_State = UART_STATE_NORMAL;
    s_Digit = 0;
    s_HasPending = false;
@@ -140,10 +147,16 @@ int uart_initialize(void)
    }
 
    return SUCCESS;
+
+#endif
 }
 
 bool uart_poll(KB_Key *key)
 {
+#if !defined(BOOTLOADER_BIOS) || (!defined(I686) && !defined(x86_64))
+   (void)key;
+   return false;
+#else
    uint8_t byte;
 
    if (!key) return false;
@@ -293,4 +306,6 @@ bool uart_poll(KB_Key *key)
    }
 
    return false;
+
+#endif
 }
