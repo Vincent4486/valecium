@@ -99,12 +99,15 @@ class ToolchainBuilder:
         return URLS[pkg].format(version=version, major=major)
 
     def _get_configure_opts(self, pkg: str) -> list:
-        return []
+        opts = []
+        if pkg == "gcc" and self.target.startswith("x86_64"):
+            opts.append("--disable-multilib")
+        return opts
 
     def _target_to_linux_arch(self) -> str:
         mapping = {
             "i686": "x86",
-            "x86_64": "x86",
+            "x86_64": "x86_64",
             "aarch64": "arm64",
         }
         for prefix, arch in mapping.items():
