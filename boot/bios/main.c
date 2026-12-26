@@ -485,6 +485,7 @@ static int init_main_boot(void)
    s_DlCallbackOps.Seek = s_BootParams.corefs_ops->Seek;
    s_DlCallbackOps.Video_ClearScreen = Video_ClearScreen;
    s_DlCallbackOps.Video_GetHeight = Video_GetHeight;
+   s_DlCallbackOps.Video_IsText = Video_IsText;
    s_DlCallbackOps.Video_GetWidth = Video_GetWidth;
    s_DlCallbackOps.Video_PutChar = Video_PutChar;
    s_DlCallbackOps.Video_PutPixel = Video_PutPixel;

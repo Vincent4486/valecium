@@ -1,11 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include "logo_gen.h"
+#include "logo_small.h"
 #include <colors.h>
 #include <logging.h>
 
 #include <dl/callback.h>
 #include <dl/bindgen.h>
+
+static void draw_small_logo(void)
+{
+   uint32_t scr_w = g_DlCallbackOps->Video_GetWidth();
+   uint32_t scr_h = g_DlCallbackOps->Video_GetHeight();
+
+   if (scr_w < VALECIUM_LOGO_SMALL_W ||
+       scr_h < VALECIUM_LOGO_SMALL_H)
+      return;
+
+   int off_x = (int)((scr_w - VALECIUM_LOGO_SMALL_W) / 2);
+   int off_y = (int)((scr_h - VALECIUM_LOGO_SMALL_H) / 2);
+
+   for (uint32_t y = 0; y < VALECIUM_LOGO_SMALL_H; y++)
+   {
+      for (uint32_t x = 0; x < VALECIUM_LOGO_SMALL_W; x++)
+      {
+         uint8_t byte =
+             s_ValeciumLogoSmall_Data4bpp[(y * VALECIUM_LOGO_SMALL_W + x) / 2];
+         uint8_t idx = (x & 1) ? (byte & 0x0F) : (byte >> 4);
+         if (idx == 2) continue;
+
+         Video_Color pixel_color;
+         pixel_color.r = s_ValeciumLogoSmall_PaletteRGB[idx * 3];
+         pixel_color.g = s_ValeciumLogoSmall_PaletteRGB[idx * 3 + 1];
+         pixel_color.b = s_ValeciumLogoSmall_PaletteRGB[idx * 3 + 2];
+
+         g_DlCallbackOps->Video_PutPixel(pixel_color, off_x + (int)x,
+                                         off_y + (int)y);
+      }
+   }
+}
 
 DL_INC
 void LOGO_GetValecium(uint32_t *width, uint32_t *height,
@@ -22,6 +55,13 @@ void LOGO_GetValecium(uint32_t *width, uint32_t *height,
 DL_INC
 void LOGO_DrawOnScreen()
 {
+   if (g_DlCallbackOps->Video_IsText &&
+       g_DlCallbackOps->Video_IsText())
+   {
+      draw_small_logo();
+      return;
+   }
+
    uint32_t scr_w = g_DlCallbackOps->Video_GetWidth();
    uint32_t scr_h = g_DlCallbackOps->Video_GetHeight();
 

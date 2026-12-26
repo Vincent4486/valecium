@@ -49,6 +49,7 @@ int Video_PutPixel(Video_Color color, int x,
                    int y);                 /* Put pixel via active driver. */
 uint32_t Video_GetWidth(void);             /* Get width of active driver. */
 uint32_t Video_GetHeight(void);            /* Get height of active driver. */
+int Video_IsText(void);                    /* Check for text/terminal output. */
 void Video_ClearScreen(Video_Color color); /* Clear screen of active driver. */
 
 int VGATEXT_Initialize(void); /* Initialize VGA text mode. */

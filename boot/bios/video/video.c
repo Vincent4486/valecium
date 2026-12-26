@@ -90,6 +90,12 @@ uint32_t Video_GetHeight(void)
    }
 }
 
+int Video_IsText(void)
+{
+   return g_PreferredOutput == OUTPUT_VGATEXT ||
+          g_PreferredOutput == OUTPUT_UART;
+}
+
 void Video_ClearScreen(Video_Color color)
 {
    switch (g_PreferredOutput)
