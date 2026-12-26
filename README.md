@@ -25,25 +25,18 @@ Published docs are available at [docs.vyang.org/valecium](https://docs.vyang.org
 
 ## Building
 
-### Native Build (Linux only)
-
-```bash
-# Basic dependencies
-sudo apt install python3 scons
-
-# Install extra deps and build toolchain
-scons deps && scons toolchain
-
-# Build
-scons
-```
-
 ### Docker Build
 
 ```bash
 # Prebuilt docker image with toolchain and deps
 docker run --rm -v $(pwd):/build vincent4486/valeciumos-builder:i686 scons
 ```
+
+### Native Build (Linux only)
+
+- Install `python3` and `scons` via your package manager.
+- Build the cross-compiler toolchain for your target architecture with `scripts/base/toolchain.py`.
+- Run `scons`.
 
 Notes:
 
@@ -78,4 +71,3 @@ If you plan a larger feature, check [`Documents/roadmap.ad`](Documents/roadmap.a
 ## Licensing
 
 Project licensing summary is in [`COPYING`](COPYING). Individual license texts are in [`LICENCES/`](LICENCES/).
-
